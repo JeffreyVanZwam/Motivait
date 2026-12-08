@@ -37,6 +37,7 @@ export type ConversationRow = {
   brandId: string
   module: string
   title: string
+  agentId: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -46,6 +47,8 @@ export type MessageRow = {
   conversationId: string
   role: string
   content: string
+  agentId: string | null
+  speaker: string | null
   createdAt: Date
 }
 
@@ -297,6 +300,7 @@ export function mapConversation(record: PbRecord): ConversationRow {
     brandId: String(record.brand || ''),
     module: String(record.module || ''),
     title: String(record.title || ''),
+    agentId: text(record.agent),
     createdAt: requiredDate(record.created),
     updatedAt: requiredDate(record.updated),
   }
@@ -308,6 +312,8 @@ export function mapMessage(record: PbRecord): MessageRow {
     conversationId: String(record.conversation || ''),
     role: String(record.role || ''),
     content: String(record.content || ''),
+    agentId: text(record.agent),
+    speaker: text(record.speaker),
     createdAt: requiredDate(record.created),
   }
 }

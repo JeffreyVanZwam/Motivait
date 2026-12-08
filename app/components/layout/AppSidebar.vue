@@ -1,33 +1,38 @@
 <script setup lang="ts">
+import { agentTalkPath } from '~~/shared/platforms'
+
+type SideAgent = { id: string, slug: string, name: string, kind: string, avatarId: string | null, enabled: boolean }
+
 const { t } = useI18n()
 const localePath = useLocalePath()
 const open = useState('nav-open', () => false)
 const route = useRoute()
+const api = useRequestFetch()
+const { data: crew } = await useAsyncData('sidebar-agents', () => api<SideAgent[]>('/api/agents').catch(() => []))
+const agents = computed(() => (crew.value || []).filter(agent => agent.enabled))
+const lead = computed(() => agents.value.find(agent => agent.kind === 'orchestrator') || agents.value[0])
 
 const groups = computed(() => {
   const rows = [
     {
-      label: t('nav.overview'),
+      label: t('nav.groupCreate'),
       items: [
-        { to: '/', label: t('nav.home'), icon: 'solar:home-2-bold-duotone' },
+        { to: '/studio', label: t('nav.studio'), icon: 'solar:gallery-bold-duotone' },
+        { to: '/strategy', label: t('nav.strategy'), icon: 'solar:chat-round-dots-bold-duotone' },
+        { to: '/social', label: t('nav.social'), icon: 'solar:share-circle-bold-duotone' },
+        { to: '/seo', label: t('nav.seo'), icon: 'solar:document-text-bold-duotone' },
+        { to: '/outreach', label: t('nav.outreach'), icon: 'solar:letter-bold-duotone' },
       ],
     },
     {
       label: t('nav.groupBrand'),
       items: [
+        { to: '/skills', label: t('nav.skills'), icon: 'solar:notebook-bookmark-bold-duotone' },
+        { to: '/agents', label: t('nav.manageAgents'), icon: 'solar:user-speak-bold-duotone' },
         { to: '/brain', label: t('nav.brain'), icon: 'solar:brain-bold-duotone' },
+        { to: '/files', label: t('nav.files'), icon: 'solar:folder-bold-duotone' },
         { to: '/audit', label: t('nav.audit'), icon: 'solar:clipboard-check-bold-duotone' },
         { to: '/foundation', label: t('nav.foundation'), icon: 'solar:buildings-3-bold-duotone' },
-        { to: '/files', label: t('nav.files'), icon: 'solar:folder-bold-duotone' },
-      ],
-    },
-    {
-      label: t('nav.groupCreate'),
-      items: [
-        { to: '/strategy', label: t('nav.strategy'), icon: 'solar:chat-round-dots-bold-duotone' },
-        { to: '/social', label: t('nav.social'), icon: 'solar:share-circle-bold-duotone' },
-        { to: '/seo', label: t('nav.seo'), icon: 'solar:document-text-bold-duotone' },
-        { to: '/outreach', label: t('nav.outreach'), icon: 'solar:letter-bold-duotone' },
       ],
     },
   ]
@@ -90,7 +95,34 @@ async function logout() {
       <BrandSwitcher />
     </div>
     <div class="mt-6 flex min-h-0 flex-1 flex-col overflow-hidden">
-      <nav class="theme-scroll flex min-h-0 shrink flex-col gap-6 overflow-x-hidden overflow-y-auto">
+      <div class="shrink-0">
+        <p class="px-3 text-xs font-medium text-sidebar-muted">
+          {{ t('nav.groupTalk') }}
+        </p>
+        <NuxtLink
+          v-if="lead"
+          :to="localePath(agentTalkPath(lead.slug))"
+          class="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-cta px-3 py-2 text-sm font-medium text-cta-ink"
+          @click="open = false"
+        >
+          <Icon name="solar:add-circle-bold" class="size-5" />
+          {{ t('home.start') }}
+        </NuxtLink>
+        <div class="theme-scroll mt-2 flex max-h-52 flex-col gap-0.5 overflow-y-auto">
+          <NuxtLink
+            v-for="agent in agents"
+            :key="agent.id"
+            :to="localePath(agentTalkPath(agent.slug))"
+            class="flex min-h-11 items-center gap-3 rounded-2xl px-2 py-1.5 text-sm text-sidebar-muted transition hover:bg-white/10 hover:text-sidebar-ink"
+            @click="open = false"
+          >
+            <img v-if="agent.avatarId" :key="agent.avatarId" :src="`/api/media/${agent.avatarId}`" alt="" class="size-10 shrink-0 rounded-xl object-cover corner-squircle">
+            <span v-else class="size-10 shrink-0 rounded-xl bg-white/15 corner-squircle" />
+            <span class="min-w-0 truncate">{{ agent.name }}</span>
+          </NuxtLink>
+        </div>
+      </div>
+      <nav class="theme-scroll mt-5 flex min-h-0 shrink flex-col gap-6 overflow-x-hidden overflow-y-auto">
         <div v-for="group in groups" :key="group.label">
           <p class="px-3 text-xs font-medium text-sidebar-muted">
             {{ group.label }}

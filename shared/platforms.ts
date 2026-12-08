@@ -1,5 +1,31 @@
-export const chatModules = ['strategy', 'social', 'seo', 'outreach'] as const
+export const chatModules = ['strategy', 'social', 'seo', 'outreach', 'team'] as const
 export type ChatModule = (typeof chatModules)[number]
+
+export function conversationPath(module: string, id: string) {
+  if (module === 'strategy') return `/strategy/${id}`
+  if (module === 'social') return `/social/chat/${id}`
+  if (module === 'seo') return `/seo/chat/${id}`
+  if (module === 'team') return `/team/${id}`
+  return `/outreach/chat/${id}`
+}
+
+export function chatModuleForAgent(agent: { kind: string, module: string }): ChatModule {
+  if (agent.kind === 'orchestrator') return 'team'
+  if (agent.module === 'strategy' || agent.module === 'social' || agent.module === 'seo' || agent.module === 'outreach') return agent.module
+  return 'team'
+}
+
+export function agentTalkPath(slug: string) {
+  return `/talk/${slug}`
+}
+
+export function moduleHome(module: string) {
+  if (module === 'strategy') return '/strategy'
+  if (module === 'social') return '/social'
+  if (module === 'seo') return '/seo'
+  if (module === 'team') return '/team'
+  return '/outreach'
+}
 
 export const socialPlatforms = ['linkedin', 'facebook', 'instagram', 'youtube', 'tiktok', 'x', 'pinterest'] as const
 export type SocialPlatform = (typeof socialPlatforms)[number]

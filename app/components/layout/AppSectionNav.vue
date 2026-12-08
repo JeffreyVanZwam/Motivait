@@ -31,7 +31,8 @@ const items = computed(() => {
   }
   if (current.startsWith('/outreach')) {
     return [
-      { to: '/outreach', label: t('nav.overview'), on: (value: string) => value.startsWith('/outreach') && !value.startsWith('/outreach/settings') },
+      { to: '/outreach', label: t('nav.overview'), on: (value: string) => value === '/outreach' || value.startsWith('/outreach/chat') || /^\/outreach\/(?!settings|flows)/.test(value) },
+      { to: '/outreach/flows', label: t('nav.flows'), on: (value: string) => value.startsWith('/outreach/flows') },
       { to: '/outreach/settings', label: t('outreach.settings'), on: (value: string) => value.startsWith('/outreach/settings') },
     ]
   }

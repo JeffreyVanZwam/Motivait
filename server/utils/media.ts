@@ -89,6 +89,7 @@ function extnameFromMime(mime: string) {
   if (mime === 'image/jpeg') return '.jpg'
   if (mime === 'image/webp') return '.webp'
   if (mime === 'image/gif') return '.gif'
+  if (mime === 'image/svg+xml') return '.svg'
   if (mime === 'video/mp4') return '.mp4'
   if (mime === 'video/quicktime') return '.mov'
   if (mime === 'video/webm') return '.webm'

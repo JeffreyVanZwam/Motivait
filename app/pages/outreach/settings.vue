@@ -26,6 +26,15 @@ const form = reactive({
   imapPort: current?.imapPort || 993,
   imapSecure: current?.imapSecure ?? true,
 })
+const savedMautic = await api<{ baseUrl: string, authMode: 'basic' | 'oauth2', username: string, clientId: string | null } | null>('/api/mautic')
+const mautic = reactive({
+  baseUrl: savedMautic?.baseUrl || '',
+  authMode: savedMautic?.authMode || 'basic' as 'basic' | 'oauth2',
+  username: savedMautic?.username || '',
+  password: '',
+  clientId: savedMautic?.clientId || '',
+  clientSecret: '',
+})
 const error = ref('')
 const message = ref('')
 const busy = ref(false)
@@ -49,6 +58,35 @@ async function save() {
       body: body(),
     })
     message.value = t('common.save')
+  }
+  catch (cause) {
+    error.value = errorText(cause) || t('common.error')
+  }
+  busy.value = false
+}
+
+async function saveMautic() {
+  busy.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    await api('/api/mautic', { method: 'PUT', body: mautic })
+    message.value = t('common.save')
+  }
+  catch (cause) {
+    error.value = errorText(cause) || t('common.error')
+  }
+  busy.value = false
+}
+
+async function testMautic() {
+  busy.value = true
+  error.value = ''
+  message.value = ''
+  try {
+    if (mautic.baseUrl) await saveMautic()
+    await api('/api/mautic/test', { method: 'POST' })
+    message.value = t('outreach.tested')
   }
   catch (cause) {
     error.value = errorText(cause) || t('common.error')
@@ -109,6 +147,24 @@ async function test() {
       <p v-if="message" class="text-sm text-accent">
         {{ message }}
       </p>
+      <UiCard class="grid gap-3 sm:grid-cols-2">
+        <h2 class="font-display text-2xl font-semibold tracking-tight sm:col-span-2">{{ t('workspace.mautic') }}</h2>
+        <UiField class="sm:col-span-2" :label="t('workspace.baseUrl')"><UiInput v-model="mautic.baseUrl" placeholder="https://mautic.example.com" /></UiField>
+        <UiField :label="t('workspace.authMode')">
+          <select v-model="mautic.authMode" class="min-h-11 w-full rounded-2xl border border-line bg-surface px-3">
+            <option value="basic">Basic</option>
+            <option value="oauth2">OAuth2</option>
+          </select>
+        </UiField>
+        <UiField :label="t('outreach.username')"><UiInput v-model="mautic.username" /></UiField>
+        <UiField :label="t('outreach.password')"><UiInput v-model="mautic.password" type="password" /></UiField>
+        <UiField label="Client id"><UiInput v-model="mautic.clientId" /></UiField>
+        <UiField label="Client secret"><UiInput v-model="mautic.clientSecret" type="password" /></UiField>
+        <div class="flex gap-2 sm:col-span-2">
+          <UiButton type="button" variant="ghost" :disabled="busy" @click="saveMautic">{{ t('outreach.save') }}</UiButton>
+          <UiButton type="button" variant="ghost" :disabled="busy" @click="testMautic">{{ t('outreach.test') }}</UiButton>
+        </div>
+      </UiCard>
       <div class="flex gap-2">
         <UiButton type="submit" :disabled="busy">
           {{ t('outreach.save') }}

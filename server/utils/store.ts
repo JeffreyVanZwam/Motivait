@@ -185,12 +185,13 @@ export async function findConversation(id: string, userId?: string, brandId?: st
   return mapped
 }
 
-export async function createConversation(input: { userId: string, brandId: string, module: string, title: string }) {
+export async function createConversation(input: { userId: string, brandId: string, module: string, title: string, agentId?: string | null }) {
   const row = await createRecord('conversations', {
     user: input.userId,
     brand: input.brandId,
     module: input.module,
     title: input.title,
+    agent: input.agentId || '',
   })
   return row.id
 }
@@ -216,11 +217,13 @@ export async function listMessages(conversationId: string) {
   return rows.map(mapMessage)
 }
 
-export async function createMessage(input: { conversationId: string, role: string, content: string }) {
+export async function createMessage(input: { conversationId: string, role: string, content: string, agentId?: string | null, speaker?: string | null }) {
   const row = await createRecord('messages', {
     conversation: input.conversationId,
     role: input.role,
     content: input.content,
+    agent: input.agentId || '',
+    speaker: input.speaker || '',
   })
   return row.id
 }

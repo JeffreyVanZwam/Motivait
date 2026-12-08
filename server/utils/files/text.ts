@@ -1,11 +1,26 @@
 import { inflateRawSync } from 'node:zlib'
 
 export function textFromBytes(bytes: Buffer, mime: string, name: string) {
+  return extractText(bytes, mime, name).slice(0, 20_000)
+}
+
+export function textForSkill(bytes: Buffer, mime: string, name: string) {
+  return extractText(bytes, mime, name).slice(0, 40_000)
+}
+
+function extractText(bytes: Buffer, mime: string, name: string) {
   const lower = name.toLowerCase()
-  if (mime.startsWith('text/') || /\.(txt|md|csv|json)$/.test(lower)) return bytes.toString('utf8').slice(0, 20_000)
-  if (lower.endsWith('.docx') || mime.includes('wordprocessingml')) return docxText(bytes).slice(0, 20_000)
-  if (lower.endsWith('.pdf') || mime === 'application/pdf') return pdfText(bytes).slice(0, 20_000)
+  if (mime.startsWith('text/') || /\.(txt|md|csv|json)$/.test(lower)) return bytes.toString('utf8')
+  if (lower.endsWith('.docx') || mime.includes('wordprocessingml')) return docxText(bytes)
+  if (lower.endsWith('.doc') || mime === 'application/msword') return docLegacy(bytes)
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') return pdfText(bytes)
   return ''
+}
+
+function docLegacy(bytes: Buffer) {
+  const utf16 = bytes.toString('utf16le')
+  const parts = utf16.match(/[\p{L}\p{N}][\p{L}\p{N} ,.'’":;!?\n\-]{30,}/gu) || []
+  return parts.join('\n').replace(/\u0000/g, '').trim()
 }
 
 function docxText(bytes: Buffer) {

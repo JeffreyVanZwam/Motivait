@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ChatModule } from '~~/shared/platforms'
+import { conversationPath, type ChatModule } from '~~/shared/platforms'
 
 const props = defineProps<{
   module?: ChatModule
@@ -27,10 +27,7 @@ watch(historyVersion, async () => {
 })
 
 function path(chat: ChatSummary) {
-  if (chat.module === 'strategy') return localePath(`/strategy/${chat.id}`)
-  if (chat.module === 'social') return localePath(`/social/chat/${chat.id}`)
-  if (chat.module === 'seo') return localePath(`/seo/chat/${chat.id}`)
-  return localePath(`/outreach/chat/${chat.id}`)
+  return localePath(conversationPath(chat.module, chat.id))
 }
 
 async function remove(chat: ChatSummary) {

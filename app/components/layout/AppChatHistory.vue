@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { vMotion } from 'motion-v'
-import type { ChatModule } from '~~/shared/platforms'
+import { conversationPath, moduleHome, type ChatModule } from '~~/shared/platforms'
 
 type ChatSummary = {
   id: string
@@ -49,17 +49,11 @@ function bare(path: string) {
 }
 
 function chatPath(chat: ChatSummary) {
-  if (chat.module === 'strategy') return localePath(`/strategy/${chat.id}`)
-  if (chat.module === 'social') return localePath(`/social/chat/${chat.id}`)
-  if (chat.module === 'seo') return localePath(`/seo/chat/${chat.id}`)
-  return localePath(`/outreach/chat/${chat.id}`)
+  return localePath(conversationPath(chat.module, chat.id))
 }
 
 function listPath(module: ChatSummary['module']) {
-  if (module === 'strategy') return localePath('/strategy')
-  if (module === 'social') return localePath('/social')
-  if (module === 'seo') return localePath('/seo')
-  return localePath('/outreach')
+  return localePath(moduleHome(module))
 }
 
 function current(id: string) {

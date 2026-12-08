@@ -1,41 +1,46 @@
 <script setup lang="ts">
-import type { ChatModule } from '~~/shared/platforms'
+import { conversationPath, moduleHome, type ChatModule } from '~~/shared/platforms'
 
 const props = defineProps<{
   module: ChatModule
   conversationId?: string
+  agentSlug?: string
 }>()
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 
-type ChatMessage = { id: string, role: string, content: string }
+type ChatMessage = { id: string, role: string, content: string, speaker?: string | null, agentId?: string | null }
+type FlowCard = { id: string, name: string, status: string, spec: { emails: Array<{ key: string, subject: string }> } }
 const history = ref<ChatMessage[]>([])
 const draft = ref('')
 const pending = ref('')
 const busy = ref(false)
 const error = ref('')
 
-const basePath = computed(() => {
-  if (props.module === 'strategy') return '/strategy'
-  if (props.module === 'social') return '/social/chat'
-  if (props.module === 'seo') return '/seo/chat'
-  return '/outreach/chat'
-})
+const file = ref<File | null>(null)
+const flows = ref<FlowCard[]>([])
+const pendingBrain = ref<{ question?: string, value?: string } | null>(null)
 
 const api = useRequestFetch()
+const agents = ref<Array<{ id: string, avatarId: string | null }>>([])
+try {
+  agents.value = await api<Array<{ id: string, avatarId: string | null }>>('/api/agents')
+}
+catch {
+  agents.value = []
+}
+function avatarOf(agentId?: string | null) {
+  if (!agentId) return ''
+  return agents.value.find(agent => agent.id === agentId)?.avatarId || ''
+}
 const { promote, clearPromotion, touch } = useChatHistory()
 const { confirmDelete, deleteChat } = useDeleteChat()
 const removing = ref(false)
 const canDelete = computed(() => Boolean(props.conversationId && props.conversationId !== 'new'))
 
-const listPath = computed(() => {
-  if (props.module === 'strategy') return '/strategy'
-  if (props.module === 'social') return '/social'
-  if (props.module === 'seo') return '/seo'
-  return '/outreach'
-})
+const listPath = computed(() => moduleHome(props.module))
 
 async function load() {
   if (!props.conversationId || props.conversationId === 'new') {
@@ -44,6 +49,11 @@ async function load() {
   }
   const data = await api<{ messages: ChatMessage[] }>(`/api/conversations/${props.conversationId}`)
   history.value = data.messages
+  flows.value = await api<FlowCard[]>(`/api/mautic/flows?conversation=${props.conversationId}`).catch(() => [])
+  if (props.module === 'team') {
+    const brain = await api<{ pending: { question?: string, value?: string } | null }>('/api/brain/pending').catch(() => ({ pending: null }))
+    pendingBrain.value = brain.pending
+  }
 }
 
 await load()
@@ -66,7 +76,22 @@ async function removeConversation() {
 
 async function send() {
   const content = draft.value.trim()
-  if (!content || busy.value || removing.value) return
+  if ((!content && !file.value) || busy.value || removing.value) return
+  if (file.value && props.module === 'team') {
+    busy.value = true
+    error.value = ''
+    try {
+      await uploadSkill()
+      draft.value = ''
+      if (props.conversationId && props.conversationId !== 'new') await load()
+    }
+    catch (cause) {
+      error.value = cause instanceof Error ? cause.message : t('common.error')
+    }
+    busy.value = false
+    return
+  }
+  if (!content) return
   error.value = ''
   busy.value = true
   pending.value = ''
@@ -83,6 +108,7 @@ async function send() {
       body: JSON.stringify({
         module: props.module,
         conversationId: props.conversationId === 'new' ? undefined : props.conversationId,
+        agentSlug: props.conversationId === 'new' ? props.agentSlug : undefined,
         content,
         locale: locale.value,
       }),
@@ -109,10 +135,10 @@ async function send() {
   finally {
     busy.value = false
   }
-  if (createdId && props.conversationId === 'new') {
+  if (createdId && (!props.conversationId || props.conversationId === 'new')) {
     promote(createdId)
     touch()
-    await navigateTo(localePath(`${basePath.value}/${createdId}`))
+    await navigateTo(localePath(conversationPath(props.module, createdId)))
     return
   }
   if (props.conversationId && props.conversationId !== 'new') {
@@ -131,10 +157,38 @@ const suggestions = computed(() => {
   if (props.module === 'seo') return locale.value === 'en'
     ? ['Write a follow-up to an existing article.', 'Propose a new theme we do not cover yet.']
     : ['Schrijf een vervolg op een bestaand artikel.', 'Stel een nieuw thema voor dat we nog niet hebben.']
+  if (props.module === 'team') return locale.value === 'en'
+    ? ['Which agent should handle this?', 'Interview me for the Brain.', 'Design a welcome flow.']
+    : ['Welke agent moet dit oppakken?', 'Stel me vragen voor het Brain.', 'Ontwerp een welkomstflow.']
   return locale.value === 'en'
     ? ['Build a three-step cold email sequence.', 'Write a short acquisition mail for our offer.']
     : ['Zet een reeks van drie acquisitiemails op.', 'Schrijf een korte acquisitiemail over ons aanbod.']
 })
+
+async function uploadSkill() {
+  if (!file.value) return
+  const body = new FormData()
+  body.set('file', file.value)
+  body.set('note', draft.value)
+  if (props.conversationId && props.conversationId !== 'new') body.set('conversationId', props.conversationId)
+  const response = await fetch('/api/skills/from-file', { method: 'POST', body })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.statusMessage || t('common.error'))
+  file.value = null
+  if (data.conversationId && (!props.conversationId || props.conversationId === 'new')) {
+    await navigateTo(localePath(conversationPath('team', data.conversationId)))
+  }
+}
+
+async function confirmBrain() {
+  await api('/api/brain/pending', { method: 'POST' })
+  pendingBrain.value = null
+}
+
+async function createFlow(id: string) {
+  await api(`/api/mautic/flows/${id}/create`, { method: 'POST' })
+  await load()
+}
 </script>
 
 <template>
@@ -150,9 +204,11 @@ const suggestions = computed(() => {
       <p v-if="!history.length && !pending && !busy" class="text-sm text-muted">
         {{ t('strategy.empty') }}
       </p>
-      <article v-for="message in history" :key="message.id" class="msg-in max-w-3xl">
+      <article v-for="message in history" :key="message.id" class="msg-in flex max-w-3xl gap-3">
+        <img v-if="message.role !== 'user' && avatarOf(message.agentId)" :src="`/api/media/${avatarOf(message.agentId)}`" alt="" class="mt-0.5 aspect-[3/4] w-12 shrink-0 rounded-xl object-cover">
+        <div class="min-w-0">
         <p class="text-xs uppercase tracking-wide text-muted">
-          {{ message.role === 'user' ? t('chat.you') : t('chat.assistant') }}
+          {{ message.role === 'user' ? t('chat.you') : (message.speaker || t('chat.assistant')) }}
         </p>
         <UiMarkdown
           v-if="message.role !== 'user'"
@@ -162,6 +218,7 @@ const suggestions = computed(() => {
         <p v-else class="mt-1 whitespace-pre-wrap text-sm leading-6">
           {{ message.content }}
         </p>
+        </div>
       </article>
       <article v-if="busy && !pending" class="msg-in max-w-3xl" :aria-label="t('chat.thinking')">
         <p class="text-xs uppercase tracking-wide text-muted">
@@ -192,8 +249,24 @@ const suggestions = computed(() => {
         {{ suggestion }}
       </button>
     </div>
+    <div v-if="flows.length" class="mt-4 space-y-2">
+      <NuxtLink v-for="flow in flows" :key="flow.id" :to="localePath(`/outreach/flows/${flow.id}`)" class="block rounded-2xl bg-soft px-4 py-3 text-sm">
+        {{ flow.name }} · {{ flow.status }}
+      </NuxtLink>
+      <UiButton v-if="flows.some(flow => flow.status === 'draft')" type="button" @click="createFlow(flows.find(flow => flow.status === 'draft')!.id)">
+        {{ t('workspace.approveFlow') }}
+      </UiButton>
+    </div>
+    <div v-if="pendingBrain" class="mt-4 rounded-2xl bg-soft p-4 text-sm">
+      <p class="font-medium">{{ pendingBrain.question }}</p>
+      <p class="mt-1 whitespace-pre-wrap">{{ pendingBrain.value }}</p>
+      <UiButton class="mt-3" type="button" @click="confirmBrain">{{ t('workspace.confirmBrain') }}</UiButton>
+    </div>
     <form class="mt-4 flex flex-col gap-2 sm:flex-row" @submit.prevent="send">
-      <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" class="flex-1" />
+      <div class="flex flex-1 flex-col gap-2">
+        <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" />
+        <input v-if="module === 'team'" type="file" accept=".md,.pdf,.doc,.docx,text/markdown,application/pdf" class="text-xs" @change="file = ($event.target as HTMLInputElement).files?.[0] || null">
+      </div>
       <UiButton type="submit" :disabled="busy || removing">
         {{ busy ? t('common.loading') : t('chat.send') }}
       </UiButton>
