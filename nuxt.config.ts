@@ -78,6 +78,8 @@ export default defineNuxtConfig({
     mailApiUrl: process.env.MAIL_API_URL || '',
     mailApiKey: process.env.MAIL_API_KEY || '',
     outreachDailyLimit: process.env.OUTREACH_DAILY_LIMIT || '50',
+    googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+    googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     public: {
       aiProvider: process.env.AI_PROVIDER || 'free',
       imageProvider: process.env.IMAGE_PROVIDER || 'openai',

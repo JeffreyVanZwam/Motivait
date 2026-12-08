@@ -204,38 +204,12 @@ const briefing = computed(() => {
 const featured = computed(() => approvals.value[0] || null)
 const moreApprovals = computed(() => approvals.value.slice(1, 4))
 
-const scheduleGroups = computed(() => {
-  const groups: Array<{ label: string, items: Array<{ id: string, time: string, title: string, meta: string, to: string }> }> = []
-  for (const post of scheduled.value.slice(0, 8)) {
-    const label = dayLabel(post.at)
-    const title = clip(post.angle || post.body || t('home.scheduledPost'), 64)
-    const item = {
-      id: post.id,
-      time: new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(post.at),
-      title,
-      meta: named('social'),
-      to: `/social/compose?post=${post.id}`,
-    }
-    const group = groups.find(entry => entry.label === label)
-    if (group) group.items.push(item)
-    else groups.push({ label, items: [item] })
-  }
-  return groups
-})
-
 const areas = computed(() => [
   { to: '/strategy', label: t('nav.strategy'), module: 'strategy' },
   { to: '/social', label: t('nav.social'), module: 'social' },
   { to: '/seo', label: t('nav.seo'), module: 'seo' },
   { to: '/outreach', label: t('nav.outreach'), module: 'outreach' },
 ])
-
-function dayLabel(date: Date) {
-  const diff = Math.round((startOfDay(date).getTime() - startOfDay(now.value).getTime()) / 86_400_000)
-  if (diff === 0) return t('home.today')
-  if (diff === 1) return t('home.tomorrow')
-  return new Intl.DateTimeFormat(locale.value, { weekday: 'long', day: 'numeric', month: 'short' }).format(date)
-}
 
 function submitAsk() {
   if (!lead.value) return
@@ -406,42 +380,7 @@ async function approveBrain() {
           </div>
         </section>
 
-        <section class="home-card rounded-[1.6rem] p-5 sm:p-6">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="font-display text-xl font-semibold tracking-tight">
-              {{ t('home.schedule') }}
-            </h2>
-            <NuxtLink :to="localePath('/social/calendar')" class="text-xs font-medium text-muted hover:text-ink">
-              {{ t('home.openCalendar') }}
-            </NuxtLink>
-          </div>
-          <p v-if="!scheduleGroups.length" class="mt-4 text-sm text-muted">
-            {{ t('home.scheduleEmpty') }}
-          </p>
-          <div v-else class="mt-4 space-y-4">
-            <div v-for="group in scheduleGroups" :key="group.label">
-              <p class="text-xs font-medium capitalize text-muted">
-                {{ group.label }}
-              </p>
-              <div class="relative mt-2">
-                <span class="absolute bottom-2 left-[3.35rem] top-2 w-px bg-line" aria-hidden="true" />
-                <NuxtLink
-                  v-for="item in group.items"
-                  :key="item.id"
-                  :to="localePath(item.to)"
-                  class="relative flex gap-3 py-2"
-                >
-                  <span class="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-muted">{{ item.time }}</span>
-                  <span class="relative z-10 mt-1.5 size-2 shrink-0 rounded-full bg-ink" />
-                  <span class="min-w-0">
-                    <span class="block text-sm font-medium">{{ item.title }}</span>
-                    <span class="block text-xs text-muted">{{ item.meta }}</span>
-                  </span>
-                </NuxtLink>
-              </div>
-            </div>
-          </div>
-        </section>
+        <HomePlanner />
 
         <section class="home-card rounded-[1.6rem] p-5 sm:p-6">
           <div class="flex items-baseline justify-between gap-3">

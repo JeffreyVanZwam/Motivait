@@ -17,6 +17,7 @@ const groups = computed(() => {
     {
       label: t('nav.groupCreate'),
       items: [
+        { to: '/planner', label: t('nav.planner'), icon: 'solar:calendar-bold-duotone' },
         { to: '/studio', label: t('nav.studio'), icon: 'solar:gallery-bold-duotone' },
         { to: '/strategy', label: t('nav.strategy'), icon: 'solar:chat-round-dots-bold-duotone' },
         { to: '/social', label: t('nav.social'), icon: 'solar:share-circle-bold-duotone' },

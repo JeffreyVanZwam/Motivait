@@ -1,12 +1,14 @@
 <script setup lang="ts">
 const { t } = useI18n()
 const localePath = useLocalePath()
+const route = useRoute()
 const api = useRequestFetch()
 const me = useState<{ user: { role?: string } } | null>('me')
 const admin = computed(() => me.value?.user.role === 'admin')
-const tab = ref('theme')
+const tab = ref(route.query.tab === 'planner' ? 'planner' : 'theme')
 const tabs = computed(() => [
   { id: 'theme', label: t('settings.theme') },
+  { id: 'planner', label: t('planner.settings') },
   { id: 'connections', label: t('shell.connections') },
   { id: 'storage', label: t('settings.storage') },
   { id: 'account', label: t('settings.profile') },
@@ -50,6 +52,8 @@ const shortcuts = computed(() => [
         </p>
       </UiCard>
     </div>
+
+    <PlannerSettings v-else-if="tab === 'planner'" />
 
     <div v-else-if="tab === 'connections'" class="space-y-4">
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
