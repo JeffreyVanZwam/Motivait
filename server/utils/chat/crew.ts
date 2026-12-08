@@ -1,6 +1,6 @@
 import { generateText, stepCountIs } from 'ai'
 import { activatesFlow, approvesFlow } from '~~/shared/agents'
-import { aiConfig, getLanguageModel } from '../ai'
+import { aiConfig, classicContextLimits, getLanguageModel } from '../ai'
 import { brandInstructions, getBrand, saveBrand } from '../brand'
 import { createMessage } from '../store'
 import { createNote } from '../knowledge'
@@ -11,16 +11,17 @@ import { completeText } from '../complete'
 import { oneRecord, updateRecord } from '../pb'
 import { proposalTools } from './agentTools'
 
-export async function agentInstructions(agent: AgentRecord) {
+export async function agentInstructions(agent: AgentRecord, limit = 12_000) {
   const links = await listLinks(agent.id)
   const standard = links.map(link => link.skillSlug).filter((slug): slug is string => Boolean(slug))
+  const piece = limit >= 8000 ? 1400 : 700
   const custom: string[] = []
   for (const link of links) {
     if (!link.skillId) continue
     const skill = await findSkill(link.skillId, agent.userId, agent.brandId)
-    if (skill) custom.push(`## ${skill.name}\n${skill.instructions.slice(0, 1400)}`)
+    if (skill) custom.push(`## ${skill.name}\n${skill.instructions.slice(0, piece)}`)
   }
-  return [agent.systemPrompt, skillPrompt(standard), custom.join('\n\n')].filter(Boolean).join('\n\n').slice(0, 12_000)
+  return [agent.systemPrompt, skillPrompt(standard, limit >= 8000 ? 7000 : Math.floor(limit * 0.55)), custom.join('\n\n')].filter(Boolean).join('\n\n').slice(0, limit)
 }
 
 export async function askAgent(input: {
@@ -34,13 +35,14 @@ export async function askAgent(input: {
   const agent = await findAgentBySlug(input.userId, input.brandId, input.slug)
   if (!agent || !agent.enabled) return { error: 'Agent niet gevonden' }
   const brand = await getBrand(input.userId)
-  const instructions = await agentInstructions(agent)
+  const limits = classicContextLimits()
+  const instructions = await agentInstructions(agent, limits?.agent)
   const language = input.locale === 'en' ? 'Answer in English.' : 'Antwoord in het Nederlands.'
   const text = await replyAs(
     agent,
     input.conversationId,
-    `${language}\n\n${instructions}\n\nMerkprofiel:\n${brandInstructions(brand)}\n\nGeef een voorstel. Publiceer niets en verstuur niets.`,
-    input.task.slice(0, 4000),
+    `${language}\n\n${instructions}\n\nMerkprofiel:\n${brandInstructions(brand, [], limits?.brand)}\n\nGeef een voorstel. Publiceer niets en verstuur niets.`,
+    input.task.slice(0, limits ? 2000 : 4000),
   )
   await createMessage({ conversationId: input.conversationId, role: 'assistant', content: text, agentId: agent.id, speaker: agent.name })
   return { agent: agent.name, text }

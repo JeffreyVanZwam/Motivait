@@ -5,7 +5,7 @@ export function textFromBytes(bytes: Buffer, mime: string, name: string) {
 }
 
 export function textForSkill(bytes: Buffer, mime: string, name: string) {
-  return extractText(bytes, mime, name).slice(0, 40_000)
+  return extractText(bytes, mime, name).slice(0, 13_000)
 }
 
 function extractText(bytes: Buffer, mime: string, name: string) {

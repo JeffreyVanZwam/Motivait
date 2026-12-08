@@ -98,7 +98,7 @@ async function remove() {
     <button
       type="button"
       class="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm transition"
-      :class="props.plain ? 'border border-line bg-surface text-ink hover:bg-soft' : 'text-sidebar-ink hover:bg-white/10'"
+      :class="props.plain ? 'border border-line bg-surface text-ink hover:bg-soft' : 'text-sidebar-ink hover:bg-[var(--sidebar-hover)]'"
       :aria-expanded="open"
       :aria-label="t('brands.switch')"
       @click="open = !open"
@@ -107,9 +107,9 @@ async function remove() {
       <span class="min-w-0 flex-1 truncate">{{ active?.companyName || t('brands.label') }}</span>
       <Icon name="solar:alt-arrow-down-linear" class="size-4 shrink-0 opacity-70" />
     </button>
-    <div v-if="open" class="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-2xl border p-2 shadow-xl" :class="props.plain ? 'border-line bg-surface text-ink' : 'border-white/10 bg-sidebar text-sidebar-ink'">
+    <div v-if="open" class="absolute inset-x-0 z-20 mt-1 max-h-80 overflow-auto rounded-2xl border p-2 shadow-xl" :class="props.plain ? 'border-line bg-surface text-ink' : 'border-[var(--sidebar-line)] bg-sidebar text-sidebar-ink'">
       <div v-for="(brand, index) in visible" :key="brand.id" class="flex items-center gap-1">
-        <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left text-sm hover:bg-black/5" @click="choose(brand.id)">
+        <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left text-sm hover:bg-[var(--sidebar-hover)]" :class="props.plain ? 'hover:bg-soft' : ''" @click="choose(brand.id)">
           <span class="size-2.5 shrink-0 rounded-full" :style="{ background: brand.color }" />
           <span class="truncate">{{ brand.companyName || t('brands.label') }}</span>
         </button>

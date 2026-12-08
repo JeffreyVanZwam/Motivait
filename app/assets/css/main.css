@@ -31,121 +31,181 @@
 }
 
 :root,
-[data-theme="cyprus"] {
-  --paper: #f0ede5;
-  --surface: #fffcf8;
+[data-mode="light"] {
+  color-scheme: light;
+  --paper: #f5f5f7;
+  --surface: #ffffff;
   --ink: #1c1917;
-  --muted: #78716c;
-  --accent: #004643;
-  --accent-2: #003532;
-  --contrast: #c6f54d;
-  --contrast-ink: #142000;
-  --line: #e4dfd4;
-  --sidebar: #003532;
-  --canvas: #d4cfc4;
-  --selection: #b7d4d2;
+  --muted: #6d6a75;
+  --line: #e6e6ec;
+  --sidebar: #f7f7f8;
+  --sidebar-ink: #1c1917;
+  --sidebar-muted: rgba(28, 25, 23, 0.58);
+  --sidebar-active: rgba(28, 25, 23, 0.07);
+  --sidebar-hover: rgba(28, 25, 23, 0.06);
+  --sidebar-field: rgba(28, 25, 23, 0.06);
+  --sidebar-line: rgba(28, 25, 23, 0.1);
+  --canvas: #e6e6eb;
+  --panel: #17171a;
+  --panel-ink: #f6f6f7;
+  --cta: #1c1917;
+  --cta-ink: #ffffff;
+  --accent-fg: #ffffff;
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+  --paper: #141416;
+  --surface: #1c1c1f;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #2c2c32;
+  --sidebar: #121214;
+  --sidebar-ink: #f4f4f5;
+  --sidebar-muted: rgba(244, 244, 245, 0.62);
+  --sidebar-active: rgba(255, 255, 255, 0.1);
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-field: rgba(255, 255, 255, 0.08);
+  --sidebar-line: rgba(255, 255, 255, 0.12);
+  --canvas: #0c0c0e;
+  --panel: #f4f4f5;
+  --panel-ink: #141416;
+  --cta: #f4f4f5;
+  --cta-ink: #141416;
+  --accent-fg: #141416;
+}
+
+:root,
+[data-theme="cyprus"] {
+  --accent-on-light: #0d4f4b;
+  --accent-on-dark: #7dffe8;
+  --accent-2-on-light: #083d3a;
+  --accent-2-on-dark: #5eead4;
+  --glow-from: #e7ffe8;
+  --glow-via: #7dffb2;
+  --glow-to: #1aa86a;
+  --glow-ink: #083224;
+  --glow2-from: #ffe8d2;
+  --glow2-via: #ffb15a;
+  --glow2-to: #ff7a2f;
+  --glow2-ink: #4a2208;
+  --contrast: #1aa86a;
+  --contrast-ink: #083224;
 }
 
 [data-theme="plum"] {
-  --paper: #fff3e6;
-  --surface: #fffaf4;
-  --ink: #1c1917;
-  --muted: #7a6a5d;
-  --accent: #381932;
-  --accent-2: #2a1226;
-  --contrast: #ffb020;
-  --contrast-ink: #2a1600;
-  --line: #f0e0cc;
-  --sidebar: #2a1226;
-  --canvas: #e4d0bc;
-  --selection: #e4c9d4;
+  --accent-on-light: #5b2152;
+  --accent-on-dark: #f5b6e8;
+  --accent-2-on-light: #3d1436;
+  --accent-2-on-dark: #f0a0e0;
+  --glow-from: #ffe4f3;
+  --glow-via: #f0a0e0;
+  --glow-to: #a33d8b;
+  --glow-ink: #3b1230;
+  --glow2-from: #fff0d2;
+  --glow2-via: #ffc14d;
+  --glow2-to: #f59e0b;
+  --glow2-ink: #3f2a04;
+  --contrast: #a33d8b;
+  --contrast-ink: #3b1230;
 }
 
 [data-theme="alabaster"] {
-  --paper: #f2efe7;
-  --surface: #fffcf7;
-  --ink: #1c1917;
-  --muted: #78716c;
-  --accent: #8b004a;
-  --accent-2: #6e003b;
-  --contrast: #ffe14a;
-  --contrast-ink: #2a2100;
-  --line: #e6e1d6;
-  --sidebar: #6e003b;
-  --canvas: #d9d4ca;
-  --selection: #f0c3d4;
+  --accent-on-light: #8b004a;
+  --accent-on-dark: #ffb3d4;
+  --accent-2-on-light: #6e003b;
+  --accent-2-on-dark: #ff8fbf;
+  --glow-from: #ffe0ec;
+  --glow-via: #ff8fbf;
+  --glow-to: #d1006a;
+  --glow-ink: #4a0028;
+  --glow2-from: #fff6c8;
+  --glow2-via: #ffe14a;
+  --glow2-to: #f5c400;
+  --glow2-ink: #3a2e00;
+  --contrast: #d1006a;
+  --contrast-ink: #4a0028;
 }
 
 [data-theme="mint"] {
-  --paper: #e4ddd3;
-  --surface: #f7f3ed;
-  --ink: #1c1917;
-  --muted: #6f675f;
-  --accent: #00a19b;
-  --accent-2: #007f7a;
-  --contrast: #e4ff47;
-  --contrast-ink: #142000;
-  --line: #d8d0c4;
-  --sidebar: #053c39;
-  --canvas: #c9c0b4;
-  --selection: #b7e6e3;
+  --accent-on-light: #007f7a;
+  --accent-on-dark: #7dfff0;
+  --accent-2-on-light: #045e5a;
+  --accent-2-on-dark: #5ef0d8;
+  --glow-from: #e5fff8;
+  --glow-via: #5ef0d8;
+  --glow-to: #00a19b;
+  --glow-ink: #043833;
+  --glow2-from: #f3ffc4;
+  --glow2-via: #d4ff47;
+  --glow2-to: #9ad100;
+  --glow2-ink: #243000;
+  --contrast: #00a19b;
+  --contrast-ink: #043833;
 }
 
 [data-theme="persia"] {
-  --paper: #f7f7ff;
-  --surface: #ffffff;
-  --ink: #1c1917;
-  --muted: #6d6d82;
-  --accent: #27187e;
-  --accent-2: #1a0f59;
-  --contrast: #d2ff4a;
-  --contrast-ink: #142000;
-  --line: #e0e0f0;
-  --sidebar: #1a0f59;
-  --canvas: #dcdef0;
-  --selection: #d4d4f0;
+  --accent-on-light: #27187e;
+  --accent-on-dark: #c4c6ff;
+  --accent-2-on-light: #1a0f59;
+  --accent-2-on-dark: #a5a6ff;
+  --glow-from: #ecebff;
+  --glow-via: #a5a6ff;
+  --glow-to: #4338ca;
+  --glow-ink: #1a1458;
+  --glow2-from: #f4ffc8;
+  --glow2-via: #d2ff4a;
+  --glow2-to: #9bd400;
+  --glow2-ink: #243000;
+  --contrast: #4338ca;
+  --contrast-ink: #1a1458;
 }
 
 [data-theme="kiwi"] {
-  --paper: #222222;
-  --surface: #2a2a2a;
-  --ink: #f4f4f4;
-  --muted: #b5b5b5;
-  --accent: #89e900;
-  --accent-2: #71d130;
-  --contrast: #c4b5fd;
-  --contrast-ink: #1a1033;
-  --line: #3a3a3a;
-  --sidebar: #141414;
-  --canvas: #0e0e0e;
-  --selection: #355000;
-  --cta: var(--accent);
-  --cta-ink: #142000;
+  --accent-on-light: #4d7c0f;
+  --accent-on-dark: #d9ff6a;
+  --accent-2-on-light: #3f6212;
+  --accent-2-on-dark: #c6ff4a;
+  --glow-from: #f2ffd0;
+  --glow-via: #c6ff4a;
+  --glow-to: #7ac800;
+  --glow-ink: #1c3300;
+  --glow2-from: #f3e8ff;
+  --glow2-via: #d8b4fe;
+  --glow2-to: #8b5cf6;
+  --glow2-ink: #2e1065;
+  --contrast: #4d7c0f;
+  --contrast-ink: #1c3300;
 }
 
 [data-theme="caramel"] {
-  --paper: #2e1f26;
-  --surface: #3a2932;
-  --ink: #f6efe9;
-  --muted: #d1bfb6;
-  --accent: #c87740;
-  --accent-2: #b56a36;
-  --contrast: #ffd56a;
-  --contrast-ink: #2a1600;
-  --line: #1a1216;
-  --sidebar: #1a1216;
-  --canvas: #12090d;
-  --selection: #5a3a28;
+  --accent-on-light: #9a5418;
+  --accent-on-dark: #ffc48a;
+  --accent-2-on-light: #7a3e10;
+  --accent-2-on-dark: #ffb07a;
+  --glow-from: #fff0e4;
+  --glow-via: #ffb07a;
+  --glow-to: #e07a32;
+  --glow-ink: #4a2208;
+  --glow2-from: #fff4cc;
+  --glow2-via: #ffd56a;
+  --glow2-to: #e8a317;
+  --glow2-ink: #3a2800;
+  --contrast: #9a5418;
+  --contrast-ink: #4a2208;
 }
 
 html {
-  --sidebar-ink: #f6f7f4;
-  --sidebar-muted: rgba(246, 247, 244, 0.64);
-  --sidebar-active: rgba(255, 255, 255, 0.14);
+  --accent: var(--accent-on-light);
+  --accent-2: var(--accent-2-on-light);
   --soft: color-mix(in srgb, var(--ink) 7%, var(--surface));
-  --cta: var(--contrast);
-  --cta-ink: var(--contrast-ink);
+  --selection: color-mix(in srgb, var(--accent) 28%, transparent);
   scroll-behavior: smooth;
+}
+
+[data-mode="dark"] {
+  --accent: var(--accent-on-dark);
+  --accent-2: var(--accent-2-on-dark);
 }
 
 body {
@@ -159,22 +219,37 @@ body {
   color: var(--ink);
 }
 
-[data-theme="kiwi"] .bg-accent {
-  color: #142000;
+.bg-accent {
+  color: var(--accent-fg);
 }
 
 .panel-ink {
-  background: var(--accent);
-  color: var(--sidebar-ink);
+  background:
+    radial-gradient(80% 70% at 100% 0%, color-mix(in srgb, var(--glow-via) 70%, transparent), transparent 68%),
+    var(--panel);
+  color: var(--panel-ink);
 }
 
-[data-theme="kiwi"] .panel-ink {
-  color: #142000;
+.glow-a {
+  background:
+    radial-gradient(90% 130% at 8% 0%, var(--glow-from) 0%, transparent 58%),
+    radial-gradient(80% 100% at 100% 110%, var(--glow-via) 0%, transparent 52%),
+    linear-gradient(155deg, var(--glow-from), var(--glow-to));
+  color: var(--glow-ink);
 }
 
-[data-theme="kiwi"],
-[data-theme="caramel"] {
-  color-scheme: dark;
+.glow-b {
+  background:
+    radial-gradient(100% 120% at 100% 0%, var(--glow2-from) 0%, transparent 56%),
+    radial-gradient(70% 90% at 0% 110%, var(--glow2-via) 0%, transparent 50%),
+    linear-gradient(155deg, var(--glow2-from), var(--glow2-to));
+  color: var(--glow2-ink);
+}
+
+.home-card {
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: var(--surface);
+  box-shadow: 0 18px 40px -30px rgba(0, 0, 0, 0.35);
 }
 
 .no-scrollbar {
@@ -189,7 +264,7 @@ main,
 .history-scroll,
 .theme-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--contrast) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
 }
 
 main::-webkit-scrollbar,
@@ -207,7 +282,7 @@ main::-webkit-scrollbar-track,
 main::-webkit-scrollbar-thumb,
 .history-scroll::-webkit-scrollbar-thumb,
 .theme-scroll::-webkit-scrollbar-thumb {
-  background: var(--contrast);
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
   border-radius: 999px;
 }
 

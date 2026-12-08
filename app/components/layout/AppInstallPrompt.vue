@@ -20,7 +20,7 @@ async function install() {
   <button
     v-if="deferred"
     type="button"
-    class="mb-2 flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm hover:bg-white/10"
+    class="mb-2 flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-sm hover:bg-[var(--sidebar-hover)]"
     @click="install"
   >
     <Icon name="solar:download-minimalistic-bold-duotone" class="size-5" />

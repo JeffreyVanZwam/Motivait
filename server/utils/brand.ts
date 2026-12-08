@@ -86,7 +86,7 @@ export async function saveBrand(userId: string, input: Partial<Omit<BrandView, '
   return getBrand(userId)
 }
 
-export function brandInstructions(brand: BrandView | null, notes: Array<{ kind: string, title: string, body: string }> = []) {
+export function brandInstructions(brand: BrandView | null, notes: Array<{ kind: string, title: string, body: string }> = [], limit = 14_000) {
   if (!brand) return 'Er is nog geen merkprofiel.'
   const rules = brand.writingRules.filter(rule => rule.enabled && rule.text.trim())
   const knowledge = notes.filter(note => note.body.trim()).slice(0, 12)
@@ -103,7 +103,7 @@ export function brandInstructions(brand: BrandView | null, notes: Array<{ kind: 
     brand.dossier ? dossierBrief(brand.dossier) : '',
     rules.length ? `Schrijfregels voor social posts:\n${rules.map(rule => `- ${rule.text}`).join('\n')}` : '',
     knowledge.length ? `Kennis en stem van dit merk:\n${knowledge.map(note => `${note.kind}: ${note.title}\n${clip(note.body, 700)}`).join('\n\n')}` : '',
-  ].filter(Boolean).join('\n').slice(0, 14_000)
+  ].filter(Boolean).join('\n').slice(0, limit)
 }
 
 function clip(value: string, max = 400) {

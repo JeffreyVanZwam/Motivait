@@ -1,8 +1,14 @@
-import { themeIds, themes, type ThemeId } from '~~/shared/themes'
+import { themeIds, themes, type ColorMode, type ThemeId } from '~~/shared/themes'
 
 export function useTheme() {
   const stored = useCookie<string>('linde-theme', {
     default: () => 'cyprus',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 400,
+  })
+  const modeStored = useCookie<string>('linde-mode', {
+    default: () => '',
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 400,
@@ -17,11 +23,29 @@ export function useTheme() {
     },
   })
 
+  const mode = computed<ColorMode>({
+    get() {
+      if (modeStored.value === 'dark' || modeStored.value === 'light') return modeStored.value
+      return id.value === 'kiwi' || id.value === 'caramel' ? 'dark' : 'light'
+    },
+    set(value) {
+      modeStored.value = value
+    },
+  })
+
   const current = computed(() => themes[id.value])
 
   function set(value: ThemeId) {
     id.value = value
   }
 
-  return { id, current, set }
+  function setMode(value: ColorMode) {
+    mode.value = value
+  }
+
+  function toggleMode() {
+    mode.value = mode.value === 'dark' ? 'light' : 'dark'
+  }
+
+  return { id, current, set, mode, setMode, toggleMode }
 }

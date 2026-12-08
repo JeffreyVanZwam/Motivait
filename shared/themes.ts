@@ -2,19 +2,22 @@ export const themeIds = ['cyprus', 'plum', 'alabaster', 'mint', 'persia', 'kiwi'
 
 export type ThemeId = typeof themeIds[number]
 
+export const colorModes = ['light', 'dark'] as const
+
+export type ColorMode = (typeof colorModes)[number]
+
 export const themes: Record<ThemeId, {
-  paper: string
   accent: string
-  accent2: string
-  line: string
-  contrast: string
-  contrastInk: string
+  glowFrom: string
+  glowTo: string
+  glow2From: string
+  glow2To: string
 }> = {
-  cyprus: { paper: '#F0EDE5', accent: '#004643', accent2: '#003532', line: '#e4dfd4', contrast: '#C6F54D', contrastInk: '#142000' },
-  plum: { paper: '#FFF3E6', accent: '#381932', accent2: '#2a1226', line: '#f0e0cc', contrast: '#FFB020', contrastInk: '#2A1600' },
-  alabaster: { paper: '#F2EFE7', accent: '#8B004A', accent2: '#6e003b', line: '#e6e1d6', contrast: '#FFE14A', contrastInk: '#2A2100' },
-  mint: { paper: '#E4DDD3', accent: '#00A19B', accent2: '#007f7a', line: '#d8d0c4', contrast: '#E4FF47', contrastInk: '#142000' },
-  persia: { paper: '#F7F7FF', accent: '#27187E', accent2: '#1a0f59', line: '#e0e0f0', contrast: '#D2FF4A', contrastInk: '#142000' },
-  kiwi: { paper: '#222222', accent: '#89E900', accent2: '#71D130', line: '#3a3a3a', contrast: '#C4B5FD', contrastInk: '#1A1033' },
-  caramel: { paper: '#2E1F26', accent: '#C87740', accent2: '#b56a36', line: '#1a1216', contrast: '#FFD56A', contrastInk: '#2A1600' },
+  cyprus: { accent: '#0d4f4b', glowFrom: '#e7ffe8', glowTo: '#1aa86a', glow2From: '#ffe8d2', glow2To: '#ff7a2f' },
+  plum: { accent: '#5b2152', glowFrom: '#ffe4f3', glowTo: '#a33d8b', glow2From: '#fff0d2', glow2To: '#f59e0b' },
+  alabaster: { accent: '#8b004a', glowFrom: '#ffe0ec', glowTo: '#d1006a', glow2From: '#fff6c8', glow2To: '#f5c400' },
+  mint: { accent: '#007f7a', glowFrom: '#e5fff8', glowTo: '#00a19b', glow2From: '#f3ffc4', glow2To: '#9ad100' },
+  persia: { accent: '#27187e', glowFrom: '#ecebff', glowTo: '#4338ca', glow2From: '#f4ffc8', glow2To: '#9bd400' },
+  kiwi: { accent: '#4d7c0f', glowFrom: '#f2ffd0', glowTo: '#7ac800', glow2From: '#f3e8ff', glow2To: '#8b5cf6' },
+  caramel: { accent: '#9a5418', glowFrom: '#fff0e4', glowTo: '#e07a32', glow2From: '#fff4cc', glow2To: '#e8a317' },
 }

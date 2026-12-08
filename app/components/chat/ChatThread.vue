@@ -14,7 +14,8 @@ const route = useRoute()
 type ChatMessage = { id: string, role: string, content: string, speaker?: string | null, agentId?: string | null }
 type FlowCard = { id: string, name: string, status: string, spec: { emails: Array<{ key: string, subject: string }> } }
 const history = ref<ChatMessage[]>([])
-const draft = ref('')
+const asked = route.query.q
+const draft = ref(typeof asked === 'string' && (!props.conversationId || props.conversationId === 'new') ? asked.trim().slice(0, 4000) : '')
 const pending = ref('')
 const busy = ref(false)
 const error = ref('')

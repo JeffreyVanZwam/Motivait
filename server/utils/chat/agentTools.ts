@@ -341,6 +341,6 @@ export async function renderVisual(userId: string, brandId: string, input: { tem
   }
 }
 
-export async function describeAgent(agent: AgentRecord) {
-  return agentInstructions(agent)
+export async function describeAgent(agent: AgentRecord, limit?: number) {
+  return agentInstructions(agent, limit)
 }

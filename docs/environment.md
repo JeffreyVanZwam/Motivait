@@ -9,9 +9,9 @@ Copy `.env.example` to `.env`. Nuxt reads everything below at startup.
 | `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD` | Superuser for the PocketBase process. Not an app login. |
 | `ENCRYPTION_KEY` | Key for OAuth tokens and the SMTP password. |
 | `AI_PROVIDER` | `free` (default), `openai`, `anthropic` or `gemini`. |
-| `FREE_BASE_URL` | OpenAI-compatible chat endpoint for `free`. Default `https://text.pollinations.ai/v1`. Prompts leave the machine. |
+| `FREE_BASE_URL` | OpenAI-compatible chat endpoint for `free`. Default `https://text.pollinations.ai/v1`. Prompts leave the machine. That Classic URL allows 16,000 characters per prompt, counting messages and tools. Linde shortens longer chats and uploaded documents to fit. |
 | `FREE_MODEL` | Free text model. Default `openai-fast`. |
-| `FREE_API_KEY` | Optional. Anonymous access works without it. The free route is rate-limited. |
+| `FREE_API_KEY` | Optional. Anonymous access works without it. The free route is rate-limited. A key from [enter.pollinations.ai](https://enter.pollinations.ai/) does not lift the Classic character cap. Set `FREE_BASE_URL=https://gen.pollinations.ai/v1` together with the key when a chat or PDF needs the full prompt. |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Key for the chosen paid provider. |
 | `OPENAI_MODEL` / `ANTHROPIC_MODEL` / `GEMINI_MODEL` | Model name your account is allowed to use. |
 | `IMAGE_PROVIDER` | `openai` or `none`. |

@@ -2,6 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogle } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { APICallError } from 'ai'
+import { fitClassicPrompt } from './classicPrompt'
 
 const textProviders = ['free', 'openai', 'anthropic', 'gemini'] as const
 type TextProvider = typeof textProviders[number]
@@ -34,6 +35,10 @@ export function aiConfig() {
 }
 
 export function languageModelProblem(error: unknown) {
+  const message = error instanceof Error ? error.message : ''
+  if (/prompt too long for the free classic api/i.test(message) || (APICallError.isInstance(error) && error.statusCode === 413)) {
+    return 'Het gratis model accepteert hoogstens 16.000 tekens, inclusief tools. Kort de vraag in, of zet FREE_API_KEY en FREE_BASE_URL=https://gen.pollinations.ai/v1 in .env.'
+  }
   if (!APICallError.isInstance(error)) return null
   const provider = aiConfig().provider
   const name = provider === 'gemini' ? 'Gemini' : provider === 'openai' ? 'OpenAI' : provider === 'anthropic' ? 'Anthropic' : 'Het gratis model'
@@ -69,16 +74,41 @@ function enqueueFree<T>(job: () => Promise<T>) {
   return run
 }
 
+function classicHost(url: string) {
+  try {
+    return new URL(url).hostname === 'text.pollinations.ai'
+  }
+  catch {
+    return false
+  }
+}
+
+export function usesClassicPromptCap() {
+  const config = aiConfig()
+  if (config.provider !== 'free') return false
+  if (!config.freeApiKey) return true
+  return classicHost(config.freeBaseUrl)
+}
+
+export function classicContextLimits() {
+  if (!usesClassicPromptCap()) return null
+  return { agent: 2400, brand: 1600, brief: 700, history: 8, historyClip: 600 }
+}
+
 async function freeRequest(input: RequestInfo | URL, init?: RequestInit) {
   const source = new Request(input, init)
-  if (aiConfig().freeApiKey) return source
   const headers = new Headers(source.headers)
-  headers.delete('authorization')
   const bodyless = source.method === 'GET' || source.method === 'HEAD'
+  let body: string | null = null
+  if (!bodyless && source.body) {
+    body = await source.text()
+    if (classicHost(source.url) || !aiConfig().freeApiKey) body = fitClassicPrompt(body)
+  }
+  if (!aiConfig().freeApiKey) headers.delete('authorization')
   return new Request(source.url, {
     method: source.method,
     headers,
-    body: bodyless ? null : source.body,
+    body,
     duplex: 'half',
   } as RequestInit)
 }

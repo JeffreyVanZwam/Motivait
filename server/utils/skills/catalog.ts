@@ -63,8 +63,9 @@ export function skillPrompt(slugs: string[], limit = 7000) {
   for (const slug of slugs) {
     const skill = readStandardSkill(slug)
     if (!skill) continue
-    const chunk = `## ${skill.name}\n${skill.body}`.slice(0, 1400)
-    if (used + chunk.length > limit) break
+    const room = limit - used
+    if (room < 80) break
+    const chunk = `## ${skill.name}\n${skill.body}`.slice(0, Math.min(1400, room))
     parts.push(chunk)
     used += chunk.length
   }

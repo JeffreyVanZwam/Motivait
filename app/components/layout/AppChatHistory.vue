@@ -162,15 +162,14 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
 </script>
 
 <template>
-  <section class="mt-6 flex min-h-24 flex-1 flex-col overflow-hidden">
+  <section>
     <p class="flex shrink-0 items-center gap-3 px-3 text-sm font-medium text-sidebar-muted">
       <Icon name="solar:history-bold-duotone" class="size-5 shrink-0" />
       {{ t('nav.history') }}
     </p>
     <div
       v-motion
-      class="history-scroll mt-1.5 min-h-0 flex-1 overflow-y-auto pr-1"
-      layout-scroll
+      class="mt-1.5 pr-1"
     >
       <p v-if="!chats.length" class="px-3 py-2 text-xs text-sidebar-muted">
         {{ t('chat.empty') }}
@@ -180,7 +179,7 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
         :key="chat.id"
         v-motion
         class="flex items-center gap-1 rounded-xl px-1"
-        :class="current(chat.id) ? 'bg-sidebar-active' : 'hover:bg-white/10'"
+        :class="current(chat.id) ? 'bg-sidebar-active' : 'hover:bg-[var(--sidebar-hover)]'"
         :layout="rowLayout"
         :layout-dependency="`${orderKey}:${index}`"
         :transition="rowTransition"
@@ -189,7 +188,7 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
           <input
             v-model="draft"
             data-rename-input
-            class="w-full rounded-lg bg-white/10 px-2 py-1.5 text-sm text-sidebar-ink outline-none ring-1 ring-white/25 focus:ring-contrast"
+            class="w-full rounded-lg bg-[var(--sidebar-field)] px-2 py-1.5 text-sm text-sidebar-ink outline-none ring-1 ring-[var(--sidebar-line)] focus:ring-contrast"
             maxlength="300"
             :aria-label="t('chat.rename')"
             @blur="saveRename(chat)"
@@ -208,7 +207,7 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
         </NuxtLink>
         <button
           type="button"
-          class="flex size-8 shrink-0 items-center justify-center rounded-lg text-sidebar-muted transition hover:bg-white/10 hover:text-sidebar-ink"
+          class="flex size-8 shrink-0 items-center justify-center rounded-lg text-sidebar-muted transition hover:bg-[var(--sidebar-hover)] hover:text-sidebar-ink"
           data-chat-menu
           :aria-label="t('chat.actions', { title: chat.title })"
           :aria-expanded="menuId === chat.id"

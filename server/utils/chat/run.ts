@@ -2,7 +2,7 @@ import { stepCountIs, streamText } from 'ai'
 import { z } from 'zod'
 import { chatModuleForAgent, chatModules, type ChatModule } from '~~/shared/platforms'
 import { starterAgents } from '~~/shared/agents'
-import { aiConfig, getLanguageModel } from '../ai'
+import { aiConfig, classicContextLimits, getLanguageModel } from '../ai'
 import { brandInstructions, getBrand } from '../brand'
 import { listNotes } from '../knowledge'
 import { socialBrief } from '../social/history'
@@ -61,11 +61,13 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
   const latestUserText = () => [...history].reverse().find(message => message.role === 'user')?.content || input.content
   const brand = await getBrand(userId)
   const notes = await listNotes(userId, brandId)
+  const limits = classicContextLimits()
   const language = input.locale === 'en' ? 'Answer in English.' : 'Antwoord in het Nederlands.'
-  const brief = input.module === 'social' ? await socialBrief(userId, brandId, input.locale) : ''
+  const briefRaw = input.module === 'social' ? await socialBrief(userId, brandId, input.locale) : ''
+  const brief = limits ? briefRaw.slice(0, limits.brief) : briefRaw
   const fallbackAgent = starterAgents.find(item => item.module === input.module)
   const instructions = agent
-    ? await describeAgent(agent)
+    ? await describeAgent(agent, limits?.agent)
     : (fallbackAgent?.prompt || 'Help het merk.')
   const ai = aiConfig()
   const fallback = input.locale === 'en'
@@ -86,10 +88,15 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
   const result = streamText({
     model: getLanguageModel(),
     maxRetries: ai.tier === 'free' ? 0 : 2,
-    instructions: `${language}\n\n${instructions}${brief ? `\n\n${brief}` : ''}\n\nMerkprofiel:\n${brandInstructions(brand, notes)}`,
+    instructions: `${language}\n\n${instructions}${brief ? `\n\n${brief}` : ''}\n\nMerkprofiel:\n${brandInstructions(brand, notes, limits?.brand)}`,
     messages: history
       .filter(message => message.role === 'user' || message.role === 'assistant')
-      .map(message => ({ role: message.role as 'user' | 'assistant', content: message.speaker ? `${message.speaker}: ${message.content}` : message.content })),
+      .slice(limits ? -limits.history : undefined)
+      .map((message, index, all) => {
+        const content = message.speaker ? `${message.speaker}: ${message.content}` : message.content
+        const clipped = limits && index < all.length - 1 ? content.slice(0, limits.historyClip) : content
+        return { role: message.role as 'user' | 'assistant', content: clipped }
+      }),
     tools: agent ? toolsForAgent(agent, conversationId, input.locale, latestUserText) : {},
     stopWhen: stepCountIs(5),
     abortSignal: AbortSignal.timeout(240_000),
@@ -117,6 +124,11 @@ function replyText(text: string, toolCalls: readonly unknown[], steps: readonly 
 
 function failureText(error: unknown, locale: 'nl' | 'en') {
   const message = error instanceof Error ? error.message : ''
+  if (/prompt too long/i.test(message)) {
+    return locale === 'en'
+      ? 'The free model only accepts a short prompt. Try a shorter message, or add a Pollinations key in .env.'
+      : 'Het gratis model accepteert alleen een korte prompt. Stuur een korter bericht, of zet een Pollinations-sleutel in .env.'
+  }
   const retry = message.match(/retry after (\d+)/i)?.[1]
   if (locale === 'en') {
     if (retry) return `The free model is busy. Try again in ${retry} seconds.`
