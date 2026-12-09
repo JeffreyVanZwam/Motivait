@@ -33,6 +33,13 @@ export function listStandardSkills(): StandardSkill[] {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
+export function skillTitle(slug: string) {
+  const skill = readStandardSkill(slug)
+  if (!skill) return ''
+  const heading = skill.body.match(/^#\s+(.+)$/m)?.[1]?.replace(/[#*`]/g, '').trim()
+  return heading || skill.name
+}
+
 export function readStandardSkill(slug: string) {
   const safe = safeSlug(slug)
   const file = resolve(skillsRoot(), safe, 'SKILL.md')
