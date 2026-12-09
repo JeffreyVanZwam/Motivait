@@ -327,6 +327,17 @@ main::-webkit-scrollbar-thumb,
   }
 }
 
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes nav-in {
   from {
     opacity: 0;
@@ -339,6 +350,10 @@ main::-webkit-scrollbar-thumb,
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .page-in {
+    animation: page-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .nav-link {
     animation: nav-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: var(--d, 0ms);

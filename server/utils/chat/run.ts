@@ -13,7 +13,8 @@ import { listAgents } from '../agents/records'
 import { githubBrief } from '../github/client'
 import { describeAgent, toolsForAgent } from './agentTools'
 import { replyToSkillDraft } from '../skills/decision'
-import { activityText, encodeEvent, problemOf, stopText, thinkingText, unfinishedText, writingText, type ChatStreamEvent } from './activity'
+import { activityText, encodeEvent, problemOf, stopText, thinkingText, unfinishedText, writingText } from './activity'
+import { beginRun, chatRunLimitMs, endRun, eventResponse, isRunning, liveResponse, publishRun } from './live'
 
 const chatSchema = z.object({
   module: z.enum(chatModules),
@@ -59,6 +60,9 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
       agentId: agent?.id,
     })
   }
+  if (isRunning(conversationId)) {
+    throw createError({ statusCode: 409, statusMessage: 'Dit gesprek is nog bezig.' })
+  }
   await createMessage({ conversationId, role: 'user', content: input.content })
   await touchConversation(conversationId)
   if (conversationId && input.module === 'team') {
@@ -76,7 +80,7 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
         agentId: agent?.id,
         speaker: agent?.name,
       })
-      return eventResponse(conversationId, encodeEvent({ type: 'text', text: answer }))
+      return eventResponse(conversationId, `${encodeEvent({ type: 'text', text: answer })}${encodeEvent({ type: 'done', text: '' })}`)
     }
   }
   const history = await listMessages(conversationId)
@@ -126,7 +130,7 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
       }),
     tools: agent ? toolsForAgent(agent, conversationId, input.locale, latestUserText) : {},
     stopWhen: stepCountIs(stepLimit),
-    abortSignal: AbortSignal.timeout(240_000),
+    abortSignal: AbortSignal.timeout(chatRunLimitMs),
     onError: async ({ error }) => {
       await saveAssistant(failureText(error, input.locale))
     },
@@ -137,85 +141,75 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
       await saveAssistant(replyText(text, toolCalls, steps, fallback, input.locale, stepLimit))
     },
   })
-  const encoder = new TextEncoder()
-  let current = ''
-  const body = new ReadableStream({
-    async start(controller) {
-      const send = (event: ChatStreamEvent) => {
-        controller.enqueue(encoder.encode(encodeEvent(event)))
-      }
-      const status = (text: string) => {
-        if (!text || text === current) return
-        current = text
-        send({ type: 'status', text })
-      }
-      const running = new Map<string, string>()
-      status(thinkingText(input.locale))
-      try {
-        for await (const part of result.fullStream) {
-          if (part.type === 'start-step' || part.type === 'reasoning-start' || part.type === 'reasoning-delta') {
-            if (!running.size) status(thinkingText(input.locale))
-          }
-          else if (part.type === 'tool-input-start') {
-            running.set(part.id, activityText(input.locale, part.toolName, {}))
-            status([...running.values()].join(' · '))
-          }
-          else if (part.type === 'tool-call') {
-            running.set(part.toolCallId, activityText(input.locale, part.toolName, part.input))
-            status([...running.values()].join(' · '))
-          }
-          else if (part.type === 'tool-result' || part.type === 'tool-error') {
-            running.delete(part.toolCallId)
-            const problem = part.type === 'tool-result'
-              ? problemOf(part.output)
-              : part.error instanceof Error
-                ? part.error.message
-                : typeof part.error === 'string'
-                  ? part.error
-                  : ''
-            if (running.size) status([...running.values()].join(' · '))
-            else if (problem) status(input.locale === 'en' ? `This step failed: ${problem.slice(0, 180)}` : `Deze stap mislukte: ${problem.slice(0, 180)}`)
-            else status(thinkingText(input.locale))
-          }
-          else if (part.type === 'text-delta' && part.text) {
-            status(writingText(input.locale))
-            send({ type: 'text', text: part.text })
-          }
-          else if (part.type === 'error') {
-            const text = failureText(part.error, input.locale)
-            await saveAssistant(text)
-            send({ type: 'error', text })
-          }
-          else if (part.type === 'abort') {
-            const text = stopText(input.locale, part.reason)
-            await saveAssistant(text)
-            send({ type: 'error', text })
-          }
+  if (!beginRun(conversationId)) {
+    throw createError({ statusCode: 409, statusMessage: 'Dit gesprek is nog bezig.' })
+  }
+  void runGeneration()
+  return liveResponse(conversationId)
+
+  async function runGeneration() {
+    let current = ''
+    const send = (event: { type: 'status' | 'text' | 'error', text: string }) => {
+      publishRun(conversationId, event)
+    }
+    const status = (text: string) => {
+      if (!text || text === current) return
+      current = text
+      send({ type: 'status', text })
+    }
+    const running = new Map<string, string>()
+    status(thinkingText(input.locale))
+    try {
+      for await (const part of result.fullStream) {
+        if (part.type === 'start-step' || part.type === 'reasoning-start' || part.type === 'reasoning-delta') {
+          if (!running.size) status(thinkingText(input.locale))
+        }
+        else if (part.type === 'tool-input-start') {
+          running.set(part.id, activityText(input.locale, part.toolName, {}))
+          status([...running.values()].join(' · '))
+        }
+        else if (part.type === 'tool-call') {
+          running.set(part.toolCallId, activityText(input.locale, part.toolName, part.input))
+          status([...running.values()].join(' · '))
+        }
+        else if (part.type === 'tool-result' || part.type === 'tool-error') {
+          running.delete(part.toolCallId)
+          const problem = part.type === 'tool-result'
+            ? problemOf(part.output)
+            : part.error instanceof Error
+              ? part.error.message
+              : typeof part.error === 'string'
+                ? part.error
+                : ''
+          if (running.size) status([...running.values()].join(' · '))
+          else if (problem) status(input.locale === 'en' ? `This step failed: ${problem.slice(0, 180)}` : `Deze stap mislukte: ${problem.slice(0, 180)}`)
+          else status(thinkingText(input.locale))
+        }
+        else if (part.type === 'text-delta' && part.text) {
+          status(writingText(input.locale))
+          send({ type: 'text', text: part.text })
+        }
+        else if (part.type === 'error') {
+          const text = failureText(part.error, input.locale)
+          await saveAssistant(text)
+          send({ type: 'error', text })
+        }
+        else if (part.type === 'abort') {
+          const text = stopText(input.locale, part.reason)
+          await saveAssistant(text)
+          send({ type: 'error', text })
         }
       }
-      catch (error) {
-        const text = failureText(error, input.locale)
-        await saveAssistant(text)
-        send({ type: 'error', text })
-      }
-      finally {
-        controller.close()
-      }
-    },
-  })
-  return eventResponse(conversationId, body)
-}
-
-function eventResponse(conversationId: string, body: BodyInit) {
-  return new Response(body, {
-    status: 200,
-    headers: {
-      'content-type': 'application/x-ndjson; charset=utf-8',
-      'cache-control': 'no-cache',
-      'x-conversation-id': conversationId,
-      'x-accel-buffering': 'no',
-    },
-  })
+    }
+    catch (error) {
+      const text = failureText(error, input.locale)
+      await saveAssistant(text)
+      send({ type: 'error', text })
+    }
+    finally {
+      endRun(conversationId)
+    }
+  }
 }
 
 async function retitleConversation(id: string, agentName: string, messages: Array<{ role: string, content: string }>) {

@@ -1,5 +1,5 @@
 export type ChatStreamEvent = {
-  type: 'status' | 'text' | 'error'
+  type: 'status' | 'text' | 'error' | 'done'
   text: string
 }
 
@@ -148,11 +148,11 @@ export function stopText(locale: Locale, reason: unknown) {
   const timedOut = /timeout|timed out/i.test(message)
   const cancelled = timedOut || /abort/i.test(message)
   if (locale === 'en') {
-    if (timedOut) return 'Stopped: this took longer than four minutes, so the run was cancelled before an answer was ready.'
+    if (timedOut) return 'Stopped: this took longer than twenty minutes, so the run was cancelled before an answer was ready.'
     if (cancelled) return 'Stopped: the run was cancelled before an answer was ready.'
     return message ? `Stopped before an answer was ready. ${message.slice(0, 280)}` : 'Stopped before an answer was ready.'
   }
-  if (timedOut) return 'Gestopt: dit duurde langer dan vier minuten, dus de run is afgebroken voordat er een antwoord was.'
+  if (timedOut) return 'Gestopt: dit duurde langer dan twintig minuten, dus de run is afgebroken voordat er een antwoord was.'
   if (cancelled) return 'Gestopt: de run is afgebroken voordat er een antwoord was.'
   return message ? `Gestopt voordat er een antwoord was. ${message.slice(0, 280)}` : 'Gestopt voordat er een antwoord was.'
 }

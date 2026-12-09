@@ -42,8 +42,9 @@ function avatarOf(agentId?: string | null) {
   return agents.value.find(agent => agent.id === agentId)?.avatarId || ''
 }
 const { promote, clearPromotion, touch } = useChatHistory()
-const { confirmDelete, deleteChat } = useDeleteChat()
+const { deleteChat } = useDeleteChat()
 const removing = ref(false)
+const confirmOpen = ref(false)
 const canDelete = computed(() => Boolean(props.conversationId && props.conversationId !== 'new'))
 
 const listPath = computed(() => moduleHome(props.module))
@@ -65,12 +66,30 @@ async function load() {
   }
 }
 
-await load()
-watch(() => props.conversationId, load)
+const clientStop = new AbortController()
+let liveTask: Promise<void> | null = null
+onScopeDispose(() => clientStop.abort())
 
-async function removeConversation() {
+await load()
+watch(() => props.conversationId, () => {
+  void openConversation()
+})
+onMounted(() => {
+  void attachIfRunning()
+})
+
+async function openConversation() {
+  await load()
+  void attachIfRunning()
+}
+
+function removeConversation() {
   if (!canDelete.value || !props.conversationId || removing.value || busy.value) return
-  if (!confirmDelete()) return
+  confirmOpen.value = true
+}
+
+async function confirmRemove() {
+  if (!canDelete.value || !props.conversationId || removing.value) return
   removing.value = true
   error.value = ''
   try {
@@ -80,6 +99,7 @@ async function removeConversation() {
   catch (cause) {
     error.value = errorText(cause) || t('common.error')
     removing.value = false
+    confirmOpen.value = false
   }
 }
 
@@ -111,6 +131,7 @@ async function send() {
   if (activeId) promote(activeId)
   let createdId = ''
   let accepted = false
+  let handoff = false
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
@@ -130,35 +151,35 @@ async function send() {
     }
     accepted = true
     if (activeId) touch()
-    const reader = response.body?.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    const events = (response.headers.get('content-type') || '').includes('ndjson')
-    while (reader) {
-      const chunk = await reader.read()
-      buffer += decoder.decode(chunk.value, { stream: !chunk.done })
-      if (!events) {
-        if (chunk.done) pending.value += buffer
-      }
-      else {
-        if (chunk.done && buffer.trim()) buffer += '\n'
-        buffer = takeEvents(buffer)
-      }
-      if (chunk.done) break
+    if (createdId && (!props.conversationId || props.conversationId === 'new')) {
+      await response.body?.cancel().catch(() => undefined)
+      promote(createdId)
+      touch()
+      await navigateTo(localePath(conversationPath(props.module, createdId)))
+      handoff = true
+    }
+    else {
+    let sawDone = await readEvents(response)
+    if (!sawDone) sawDone = await follow(createdId || activeId)
+    if (!sawDone && !error.value) error.value = t('common.error')
     }
   }
   catch (cause) {
+    if (stopped(cause)) return
     if (activeId && !accepted) clearPromotion(activeId)
-    error.value = cause instanceof Error ? cause.message : t('common.error')
+    const id = createdId || activeId
+    const recovered = id ? await follow(id).catch(() => false) : false
+    if (!recovered) error.value = cause instanceof Error ? cause.message : t('common.error')
   }
   finally {
-    busy.value = false
-    activity.value = ''
+    if (!clientStop.signal.aborted) {
+      busy.value = false
+      activity.value = ''
+    }
   }
-  if (createdId && (!props.conversationId || props.conversationId === 'new')) {
-    promote(createdId)
-    touch()
-    await navigateTo(localePath(conversationPath(props.module, createdId)))
+  if (clientStop.signal.aborted) return
+  if (handoff) {
+    await attachIfRunning()
     return
   }
   if (props.conversationId && props.conversationId !== 'new') {
@@ -168,9 +189,92 @@ async function send() {
   }
 }
 
+function attachIfRunning() {
+  if (clientStop.signal.aborted) return Promise.resolve()
+  if (!liveTask) {
+    liveTask = followLive().finally(() => {
+      liveTask = null
+    })
+  }
+  return liveTask
+}
+
+async function followLive() {
+  const id = props.conversationId
+  if (!id || id === 'new' || busy.value || clientStop.signal.aborted) return
+  const response = await fetch(liveUrl(id), { signal: clientStop.signal }).catch(() => null)
+  if (!response || response.status === 204 || !response.ok || props.conversationId !== id || busy.value) {
+    await response?.body?.cancel()
+    return
+  }
+  busy.value = true
+  activity.value = t('chat.preparing')
+  pending.value = ''
+  try {
+    await readEvents(response)
+  }
+  catch (cause) {
+    if (!stopped(cause)) error.value = cause instanceof Error ? cause.message : t('common.error')
+  }
+  finally {
+    if (!clientStop.signal.aborted) {
+      busy.value = false
+      activity.value = ''
+    }
+  }
+  if (props.conversationId === id && !clientStop.signal.aborted) {
+    await load()
+    pending.value = ''
+    if (error.value && history.value.some(message => message.role !== 'user' && message.content === error.value)) error.value = ''
+  }
+}
+
+function liveUrl(id: string) {
+  return `/api/chat/live?conversation=${encodeURIComponent(id)}`
+}
+
+async function follow(id: string) {
+  if (!id || clientStop.signal.aborted) return false
+  const response = await fetch(liveUrl(id), { signal: clientStop.signal })
+  if (response.status === 204) return true
+  if (!response.ok) return false
+  pending.value = ''
+  busy.value = true
+  activity.value = t('chat.preparing')
+  return readEvents(response)
+}
+
+async function readEvents(response: Response) {
+  const reader = response.body?.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let sawDone = false
+  const events = (response.headers.get('content-type') || '').includes('ndjson')
+  while (reader) {
+    const chunk = await reader.read()
+    buffer += decoder.decode(chunk.value, { stream: !chunk.done })
+    if (!events) {
+      if (chunk.done) pending.value += buffer
+    }
+    else {
+      if (chunk.done && buffer.trim()) buffer += '\n'
+      const parsed = takeEvents(buffer)
+      buffer = parsed.rest
+      if (parsed.done) sawDone = true
+    }
+    if (chunk.done) break
+  }
+  return sawDone || !events
+}
+
+function stopped(cause: unknown) {
+  return clientStop.signal.aborted || (cause instanceof DOMException && cause.name === 'AbortError')
+}
+
 function takeEvents(buffer: string) {
   const lines = buffer.split('\n')
   const rest = lines.pop() ?? ''
+  let done = false
   for (const line of lines) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -179,12 +283,13 @@ function takeEvents(buffer: string) {
       if (event.type === 'status' && event.text) activity.value = event.text
       else if (event.type === 'text' && event.text) pending.value += event.text
       else if (event.type === 'error' && event.text) error.value = event.text
+      else if (event.type === 'done') done = true
     }
     catch {
       pending.value += line
     }
   }
-  return rest
+  return { rest, done }
 }
 
 const suggestions = computed(() => {
@@ -266,112 +371,127 @@ async function createFlow(id: string) {
   <div class="space-y-4">
     <AppBack :to="listPath" />
     <UiCard class="flex min-h-[32rem] flex-col">
-    <div v-if="module === 'code'" class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-soft px-4 py-3 text-sm">
-      <p>{{ github?.active ? t('github.active', { repo: github.active }) : t('github.none') }}</p>
-      <UiButton type="button" variant="ghost" @click="repoOpen = true">{{ t('github.choose') }}</UiButton>
-    </div>
-    <div v-if="canDelete" class="mb-4 flex justify-end">
-      <UiButton variant="danger" :disabled="busy || removing" @click="removeConversation">
-        {{ removing ? t('common.loading') : t('chat.delete') }}
-      </UiButton>
-    </div>
-    <div class="flex-1 space-y-4">
-      <p v-if="!history.length && !pending && !busy" class="text-sm text-muted">
-        {{ t('strategy.empty') }}
-      </p>
-      <article v-for="message in history" :key="message.id" class="msg-in flex max-w-3xl gap-3">
-        <img v-if="message.role !== 'user' && avatarOf(message.agentId)" :src="`/api/media/${avatarOf(message.agentId)}`" alt="" class="mt-0.5 aspect-[3/4] h-16 w-12 shrink-0 self-start rounded-xl object-cover">
-        <div class="min-w-0">
-        <p class="text-xs uppercase tracking-wide text-muted">
-          {{ message.role === 'user' ? t('chat.you') : (message.speaker || t('chat.assistant')) }}
-        </p>
-        <UiMarkdown
-          v-if="message.role !== 'user'"
-          class="mt-1"
-          :source="message.content"
-        />
-        <p v-else class="mt-1 whitespace-pre-wrap text-sm leading-6">
-          {{ message.content }}
-        </p>
-        </div>
-      </article>
-      <article v-if="busy || pending" class="msg-in max-w-3xl" :aria-label="activity || t('chat.thinking')">
-        <p class="text-xs uppercase tracking-wide text-muted">
-          {{ t('chat.assistant') }}
-        </p>
-        <p v-if="busy" class="mt-2 flex items-center gap-2 text-sm text-ink">
-          <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
-            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-          </span>
-          <span>{{ activity || t('chat.preparing') }}</span>
-        </p>
-        <UiMarkdown v-if="pending" class="mt-1" :source="pending" />
-      </article>
-    </div>
-    <UiAlert class="mt-4" :message="error" />
-    <div v-if="skillDraft" class="mt-4 flex flex-wrap gap-2">
-      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('separate')">
-        {{ t('workspace.skillSeparate') }}
-      </button>
-      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('merge')">
-        {{ t('workspace.skillMerge', { name: skillDraft.similarName }) }}
-      </button>
-      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('stop')">
-        {{ t('workspace.skillStop') }}
-      </button>
-    </div>
-    <div v-else class="mt-4 flex flex-wrap gap-2">
-      <button
-        v-for="suggestion in suggestions"
-        :key="suggestion"
-        type="button"
-        class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-muted transition duration-200 hover:-translate-y-0.5 hover:text-ink"
-        @click="draft = suggestion"
-      >
-        {{ suggestion }}
-      </button>
-    </div>
-    <div v-if="flows.length" class="mt-4 space-y-2">
-      <NuxtLink v-for="flow in flows" :key="flow.id" :to="localePath(`/outreach/flows/${flow.id}`)" class="block rounded-2xl bg-soft px-4 py-3 text-sm">
-        {{ flow.name }} · {{ flow.status }}
-      </NuxtLink>
-      <UiButton v-if="flows.some(flow => flow.status === 'draft')" type="button" @click="createFlow(flows.find(flow => flow.status === 'draft')!.id)">
-        {{ t('workspace.approveFlow') }}
-      </UiButton>
-    </div>
-    <div v-if="pendingBrain" class="mt-4 rounded-2xl bg-soft p-4 text-sm">
-      <p class="font-medium">{{ pendingBrain.question }}</p>
-      <p class="mt-1 whitespace-pre-wrap">{{ pendingBrain.value }}</p>
-      <UiButton class="mt-3" type="button" @click="confirmBrain">{{ t('workspace.confirmBrain') }}</UiButton>
-    </div>
-    <form class="mt-4 flex flex-col gap-2" @submit.prevent="send">
-      <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" />
-      <div v-if="file" class="flex">
-        <span class="inline-flex max-w-full items-center gap-2 rounded-full bg-soft py-1 pr-1 pl-3 text-sm">
-          <span class="truncate">{{ file.name }}</span>
-          <button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink" :aria-label="t('chat.removeFile')" @click="clearFile">
-            <Icon name="solar:close-circle-bold" class="size-4" />
-          </button>
-        </span>
+      <div v-if="module === 'code'"
+        class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-soft px-4 py-3 text-sm">
+        <p>{{ github?.active ? t('github.active', { repo: github.active }) : t('github.none') }}</p>
+        <UiButton type="button" variant="ghost" @click="repoOpen = true">{{ t('github.choose') }}</UiButton>
       </div>
-      <div class="flex items-center justify-between gap-2">
-        <label v-if="module === 'team'" class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-soft hover:text-ink">
-          <Icon name="solar:paperclip-bold" class="size-5" />
-          <span class="sr-only">{{ t('chat.attach') }}</span>
-          <input ref="fileInput" type="file" class="sr-only" accept=".md,.pdf,.doc,.docx,text/markdown,application/pdf" @change="onFile">
-        </label>
-        <span v-else />
-        <UiButton type="submit" class="h-10 shrink-0" :disabled="busy || removing">
-          {{ busy ? t('common.loading') : t('chat.send') }}
+      <div v-if="canDelete" class="mb-4 flex justify-end">
+        <UiButton variant="danger" :disabled="busy || removing" @click="removeConversation">
+          {{ removing ? t('common.loading') : t('chat.delete') }}
         </UiButton>
       </div>
-    </form>
-    <p class="sr-only">
-      {{ route.path }}
-    </p>
+      <div class="flex-1 space-y-4">
+        <p v-if="!history.length && !pending && !busy" class="text-sm text-muted">
+          {{ t('strategy.empty') }}
+        </p>
+        <article v-for="message in history" :key="message.id" class="msg-in flex max-w-3xl gap-3">
+          <img v-if="message.role !== 'user' && avatarOf(message.agentId)"
+            :src="`/api/media/${avatarOf(message.agentId)}`" alt=""
+            class="mt-0.5 aspect-[3/4] h-16 w-12 shrink-0 self-start rounded-xl object-cover">
+          <div class="min-w-0">
+            <p class="text-xs uppercase tracking-wide text-muted">
+              {{ message.role === 'user' ? t('chat.you') : (message.speaker || t('chat.assistant')) }}
+            </p>
+            <UiMarkdown v-if="message.role !== 'user'" class="mt-1" :source="message.content" />
+            <p v-else class="mt-1 whitespace-pre-wrap text-sm leading-6">
+              {{ message.content }}
+            </p>
+          </div>
+        </article>
+        <article v-if="busy || pending" class="msg-in max-w-3xl" :aria-label="activity || t('chat.thinking')">
+          <p class="text-xs uppercase tracking-wide text-muted">
+            {{ t('chat.assistant') }}
+          </p>
+          <p v-if="busy" class="mt-2 flex items-center gap-2 text-xs text-ink/70">
+            <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
+              <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+              <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+              <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+            </span>
+            <span>{{ activity || t('chat.preparing') }}</span>
+          </p>
+          <UiMarkdown v-if="pending" class="mt-1" :source="pending" />
+        </article>
+      </div>
+      <UiAlert class="mt-4" :message="error" />
+      <div v-if="skillDraft" class="mt-4 flex flex-wrap gap-2">
+        <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy"
+          @click="chooseSkill('separate')">
+          {{ t('workspace.skillSeparate') }}
+        </button>
+        <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy"
+          @click="chooseSkill('merge')">
+          {{ t('workspace.skillMerge', { name: skillDraft.similarName }) }}
+        </button>
+        <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy"
+          @click="chooseSkill('stop')">
+          {{ t('workspace.skillStop') }}
+        </button>
+      </div>
+      <div v-else class="mt-4 flex flex-wrap gap-2">
+        <button v-for="suggestion in suggestions" :key="suggestion" type="button"
+          class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-muted transition duration-200 hover:-translate-y-0.5 hover:text-ink"
+          @click="draft = suggestion">
+          {{ suggestion }}
+        </button>
+      </div>
+      <div v-if="flows.length" class="mt-4 space-y-2">
+        <NuxtLink v-for="flow in flows" :key="flow.id" :to="localePath(`/outreach/flows/${flow.id}`)"
+          class="block rounded-2xl bg-soft px-4 py-3 text-sm">
+          {{ flow.name }} · {{ flow.status }}
+        </NuxtLink>
+        <UiButton v-if="flows.some(flow => flow.status === 'draft')" type="button"
+          @click="createFlow(flows.find(flow => flow.status === 'draft')!.id)">
+          {{ t('workspace.approveFlow') }}
+        </UiButton>
+      </div>
+      <div v-if="pendingBrain" class="mt-4 rounded-2xl bg-soft p-4 text-sm">
+        <p class="font-medium">{{ pendingBrain.question }}</p>
+        <p class="mt-1 whitespace-pre-wrap">{{ pendingBrain.value }}</p>
+        <UiButton class="mt-3" type="button" @click="confirmBrain">{{ t('workspace.confirmBrain') }}</UiButton>
+      </div>
+      <form class="mt-4 flex flex-col gap-2" @submit.prevent="send">
+        <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" />
+        <div v-if="file" class="flex">
+          <span class="inline-flex max-w-full items-center gap-2 rounded-full bg-soft py-1 pr-1 pl-3 text-sm">
+            <span class="truncate">{{ file.name }}</span>
+            <button type="button"
+              class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink"
+              :aria-label="t('chat.removeFile')" @click="clearFile">
+              <Icon name="solar:close-circle-bold" class="size-4" />
+            </button>
+          </span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <label v-if="module === 'team'"
+            class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-soft hover:text-ink">
+            <Icon name="solar:paperclip-bold" class="size-5" />
+            <span class="sr-only">{{ t('chat.attach') }}</span>
+            <input ref="fileInput" type="file" class="sr-only"
+              accept=".md,.pdf,.doc,.docx,text/markdown,application/pdf" @change="onFile">
+          </label>
+          <span v-else />
+          <UiButton type="submit" class="h-10 shrink-0" :disabled="busy || removing">
+            {{ busy ? t('common.loading') : t('chat.send') }}
+          </UiButton>
+        </div>
+      </form>
+      <p class="sr-only">
+        {{ route.path }}
+      </p>
     </UiCard>
     <AgentRepoDialog v-if="repoOpen" @close="repoOpen = false" />
+    <UiConfirmModal
+      v-if="confirmOpen"
+      :title="t('chat.delete')"
+      :message="t('chat.confirmDelete')"
+      :confirm-label="t('chat.delete')"
+      :cancel-label="t('common.cancel')"
+      :busy="removing"
+      :busy-label="t('common.loading')"
+      @confirm="confirmRemove"
+      @cancel="confirmOpen = false"
+    />
   </div>
 </template>

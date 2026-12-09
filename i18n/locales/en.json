@@ -43,7 +43,8 @@
     "code": "Code",
     "settings": "Settings",
     "logout": "Log out",
-    "history": "Chat history"
+    "history": "Chat history",
+    "allHistory": "All chats"
   },
   "auth": {
     "loginTitle": "Welcome back",
@@ -548,7 +549,11 @@
     "confirmDelete": "Delete this chat? The messages will be removed.",
     "view": "View",
     "rename": "Rename",
-    "actions": "Actions for {title}"
+    "actions": "Actions for {title}",
+    "historyLead": "Every chat for this brand. Search for words inside the messages.",
+    "search": "Search for words in chats",
+    "searchEmpty": "No chats contain those words.",
+    "searchShort": "Type at least two letters."
   },
   "shell": {
     "posts": "Posts",

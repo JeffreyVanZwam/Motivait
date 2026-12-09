@@ -42,11 +42,12 @@ export function isMissing(error: unknown) {
   return typeof error === 'object' && error !== null && 'status' in error && (error as { status: number }).status === 404
 }
 
-export async function listRecords(collection: string, options?: { filter?: string, sort?: string }) {
+export async function listRecords(collection: string, options?: { filter?: string, sort?: string, fields?: string }) {
   const pb = await useAdminPb()
   return pb.collection(collection).getFullList({
     filter: options?.filter,
     sort: options?.sort,
+    fields: options?.fields,
     requestKey: null,
   })
 }

@@ -79,3 +79,13 @@ export function isSocialPlatform(value: string): value is SocialPlatform {
 export function isConnectProvider(value: string): value is ConnectProvider {
   return (connectProviders as readonly string[]).includes(value)
 }
+
+export function chatSearchWords(query: string) {
+  return [...new Set(
+    query
+      .toLowerCase()
+      .split(/\s+/)
+      .map(word => word.replace(/[%_]/g, '').trim())
+      .filter(word => word.length >= 2),
+  )].slice(0, 8)
+}

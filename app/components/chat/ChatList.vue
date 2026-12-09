@@ -14,7 +14,8 @@ type ChatSummary = { id: string, title: string, module: string }
 const { t } = useI18n()
 const localePath = useLocalePath()
 const api = useRequestFetch()
-const { confirmDelete, deleteChat } = useDeleteChat()
+const { deleteChat } = useDeleteChat()
+const pendingChat = ref<ChatSummary | null>(null)
 
 const chats = ref(await api<ChatSummary[]>(props.module ? `/api/conversations?module=${props.module}` : '/api/conversations'))
 const visible = computed(() => props.limit ? chats.value.slice(0, props.limit) : chats.value)
@@ -30,16 +31,24 @@ function path(chat: ChatSummary) {
   return localePath(conversationPath(chat.module, chat.id))
 }
 
-async function remove(chat: ChatSummary) {
-  if (pendingId.value || !confirmDelete()) return
+function askRemove(chat: ChatSummary) {
+  if (pendingId.value) return
+  pendingChat.value = chat
+}
+
+async function confirmRemove() {
+  const chat = pendingChat.value
+  if (!chat || pendingId.value) return
   error.value = ''
   pendingId.value = chat.id
   try {
     await deleteChat(chat.id)
     chats.value = chats.value.filter(item => item.id !== chat.id)
+    pendingChat.value = null
   }
   catch (cause) {
     error.value = errorText(cause) || t('common.error')
+    pendingChat.value = null
   }
   finally {
     pendingId.value = ''
@@ -71,11 +80,22 @@ async function remove(chat: ChatSummary) {
           class="shrink-0"
           :disabled="pendingId === chat.id"
           :aria-label="t('chat.deleteNamed', { title: chat.title })"
-          @click="remove(chat)"
+          @click="askRemove(chat)"
         >
           {{ pendingId === chat.id ? t('common.loading') : t('chat.delete') }}
         </UiButton>
       </div>
     </div>
+    <UiConfirmModal
+      v-if="pendingChat"
+      :title="t('chat.delete')"
+      :message="t('chat.confirmDelete')"
+      :confirm-label="t('chat.delete')"
+      :cancel-label="t('common.cancel')"
+      :busy="pendingId === pendingChat.id"
+      :busy-label="t('common.loading')"
+      @confirm="confirmRemove"
+      @cancel="pendingChat = null"
+    />
   </div>
 </template>

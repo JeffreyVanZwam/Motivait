@@ -1,3 +1,4 @@
+import { chatSearchWords } from '~~/shared/platforms'
 import type { BrandDossier } from '~~/shared/dossier'
 import type { BrandFont } from '~~/shared/fonts'
 import { createRecord, filterOf, firstRecord, listRecords, oneRecord, removeFiltered, removeRecord, updateRecord } from './pb'
@@ -175,6 +176,71 @@ export async function listConversations(userId: string, brandId: string, module?
     : await filterOf('user = {:user} && brand = {:brand}', { user: userId, brand: brandId })
   const rows = await listRecords('conversations', { filter, sort: '-updated' })
   return rows.map(mapConversation)
+}
+
+function messageScope(module?: string) {
+  return module
+    ? 'conversation.user = {:user} && conversation.brand = {:brand} && conversation.module = {:module}'
+    : 'conversation.user = {:user} && conversation.brand = {:brand}'
+}
+
+function excerpt(content: string, words: string[]) {
+  const clean = content.replace(/\s+/g, ' ').trim()
+  const lower = clean.toLowerCase()
+  let at = -1
+  for (const word of words) {
+    const found = lower.indexOf(word)
+    if (found >= 0 && (at < 0 || found < at)) at = found
+  }
+  if (at < 0) return clean.slice(0, 140)
+  const start = Math.max(0, at - 48)
+  const end = Math.min(clean.length, at + 96)
+  return `${start > 0 ? '…' : ''}${clean.slice(start, end)}${end < clean.length ? '…' : ''}`
+}
+
+function wordScore(content: string, words: string[]) {
+  const lower = content.toLowerCase()
+  return words.reduce((count, word) => count + (lower.includes(word) ? 1 : 0), 0)
+}
+
+export async function searchConversations(userId: string, brandId: string, query: string, module?: string) {
+  const words = chatSearchWords(query)
+  if (!words.length) return []
+  const chats = await listConversations(userId, brandId, module)
+  const scope = messageScope(module)
+  const base: Record<string, unknown> = { user: userId, brand: brandId }
+  if (module) base.module = module
+  const sets = await Promise.all(words.map(async (word) => {
+    const filter = await filterOf(`${scope} && content ~ {:word}`, { ...base, word })
+    const rows = await listRecords('messages', { filter, fields: 'conversation' })
+    return new Set(rows.map(row => String(row.conversation || '')))
+  }))
+  const hits = chats.filter(chat => words.every((word, index) => {
+    return chat.title.toLowerCase().includes(word) || sets[index]?.has(chat.id)
+  }))
+  const snippets = new Map<string, { text: string, score: number }>()
+  const wordClause = words.map((_, index) => `content ~ {:w${index}}`).join(' || ')
+  for (let offset = 0; offset < hits.length; offset += 40) {
+    const batch = hits.slice(offset, offset + 40)
+    const params: Record<string, unknown> = {}
+    words.forEach((word, index) => {
+      params[`w${index}`] = word
+    })
+    const idClause = batch.map((chat, index) => {
+      params[`c${index}`] = chat.id
+      return `conversation = {:c${index}}`
+    }).join(' || ')
+    const filter = await filterOf(`(${idClause}) && (${wordClause})`, params)
+    const rows = await listRecords('messages', { filter, fields: 'conversation,content', sort: '-created' })
+    for (const row of rows) {
+      const id = String(row.conversation || '')
+      const content = String(row.content || '')
+      const score = wordScore(content, words)
+      const current = snippets.get(id)
+      if (!current || score > current.score) snippets.set(id, { text: excerpt(content, words), score })
+    }
+  }
+  return hits.map(chat => ({ ...chat, snippet: snippets.get(chat.id)?.text || '' }))
 }
 
 export async function findConversation(id: string, userId?: string, brandId?: string) {

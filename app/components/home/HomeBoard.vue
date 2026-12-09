@@ -348,9 +348,14 @@ async function approveBrain() {
         </section>
 
         <section id="home-chats" class="home-card rounded-[1.6rem] p-5 sm:p-6">
-          <h2 class="font-display text-xl font-semibold tracking-tight">
-            {{ t('home.chats') }}
-          </h2>
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="font-display text-xl font-semibold tracking-tight">
+              {{ t('home.chats') }}
+            </h2>
+            <NuxtLink :to="localePath('/chats')" class="text-xs font-medium text-muted hover:text-ink">
+              {{ t('nav.allHistory') }}
+            </NuxtLink>
+          </div>
           <ChatList class="mt-2" plain :limit="6" :empty="t('home.emptyChats')" />
         </section>
       </div>

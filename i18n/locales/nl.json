@@ -43,7 +43,8 @@
     "code": "Code",
     "settings": "Instellingen",
     "logout": "Uitloggen",
-    "history": "Chatgeschiedenis"
+    "history": "Chatgeschiedenis",
+    "allHistory": "Alle gesprekken"
   },
   "auth": {
     "loginTitle": "Welkom terug",
@@ -548,7 +549,11 @@
     "confirmDelete": "Dit gesprek verwijderen? De berichten worden gewist.",
     "view": "Bekijken",
     "rename": "Naam wijzigen",
-    "actions": "Acties voor {title}"
+    "actions": "Acties voor {title}",
+    "historyLead": "Elk gesprek van dit merk. Zoek op woorden uit de berichten.",
+    "search": "Zoek op woorden in gesprekken",
+    "searchEmpty": "Geen gesprekken met die woorden.",
+    "searchShort": "Typ minstens twee letters."
   },
   "shell": {
     "posts": "Berichten",

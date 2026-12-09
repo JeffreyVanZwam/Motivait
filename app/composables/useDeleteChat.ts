@@ -1,10 +1,5 @@
 export function useDeleteChat() {
-  const { t } = useI18n()
   const { touch, clearPromotion } = useChatHistory()
-
-  function confirmDelete() {
-    return confirm(t('chat.confirmDelete'))
-  }
 
   async function deleteChat(id: string) {
     await $fetch(`/api/conversations/${id}`, { method: 'DELETE' })
@@ -12,5 +7,5 @@ export function useDeleteChat() {
     touch()
   }
 
-  return { confirmDelete, deleteChat }
+  return { deleteChat }
 }

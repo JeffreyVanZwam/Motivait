@@ -15,7 +15,10 @@ const route = useRoute()
 const api = useRequestFetch()
 const open = useState('nav-open', () => false)
 const { version, promoted, touch, clearPromotion } = useChatHistory()
-const { confirmDelete, deleteChat } = useDeleteChat()
+const { deleteChat } = useDeleteChat()
+const pendingDelete = ref<ChatSummary | null>(null)
+const removing = ref(false)
+const removeError = ref('')
 const reduceMotion = ref(false)
 
 const { data, refresh } = await useAsyncData('chat-history', () => api<ChatSummary[]>('/api/conversations'))
@@ -59,6 +62,8 @@ function listPath(module: ChatSummary['module']) {
 function current(id: string) {
   return bare(route.path).includes(`/${id}`)
 }
+
+const archive = computed(() => bare(route.path) === '/chats')
 
 function toggleMenu(chat: ChatSummary, event: MouseEvent) {
   if (menuId.value === chat.id) {
@@ -148,13 +153,36 @@ async function saveRename(chat: ChatSummary) {
   }
 }
 
-async function remove(chat: ChatSummary) {
+function askRemove(chat: ChatSummary) {
   closeMenu()
-  if (!confirmDelete()) return
-  await deleteChat(chat.id)
-  if (current(chat.id)) {
-    open.value = false
-    await navigateTo(listPath(chat.module))
+  removeError.value = ''
+  pendingDelete.value = chat
+}
+
+function cancelRemove() {
+  if (removing.value) return
+  pendingDelete.value = null
+  removeError.value = ''
+}
+
+async function confirmRemove() {
+  const chat = pendingDelete.value
+  if (!chat || removing.value) return
+  removing.value = true
+  removeError.value = ''
+  try {
+    await deleteChat(chat.id)
+    pendingDelete.value = null
+    if (current(chat.id)) {
+      open.value = false
+      await navigateTo(listPath(chat.module))
+    }
+  }
+  catch (cause) {
+    removeError.value = errorText(cause) || t('common.error')
+  }
+  finally {
+    removing.value = false
   }
 }
 
@@ -217,6 +245,15 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
         </button>
       </div>
     </div>
+    <NuxtLink
+      :to="localePath('/chats')"
+      class="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition"
+      :class="archive ? 'bg-sidebar-active text-sidebar-ink' : 'text-sidebar-muted hover:bg-[var(--sidebar-hover)] hover:text-sidebar-ink'"
+      @click="open = false"
+    >
+      <Icon name="solar:list-bold" class="size-4 shrink-0" />
+      {{ t('nav.allHistory') }}
+    </NuxtLink>
     <Teleport to="body">
       <div
         v-if="openChat"
@@ -232,10 +269,21 @@ const openChat = computed(() => chats.value.find(chat => chat.id === menuId.valu
         <button type="button" role="menuitem" class="flex w-full items-center rounded-xl px-3 py-2 text-left transition hover:bg-soft" @click="startRename(openChat)">
           {{ t('chat.rename') }}
         </button>
-        <button type="button" role="menuitem" class="flex w-full items-center rounded-xl px-3 py-2 text-left text-red-700 transition hover:bg-red-50" @click="remove(openChat)">
+        <button type="button" role="menuitem" class="flex w-full items-center rounded-xl px-3 py-2 text-left text-red-700 transition hover:bg-red-50" @click="askRemove(openChat)">
           {{ t('chat.delete') }}
         </button>
       </div>
     </Teleport>
+    <UiConfirmModal
+      v-if="pendingDelete"
+      :title="t('chat.delete')"
+      :message="removeError || t('chat.confirmDelete')"
+      :confirm-label="t('chat.delete')"
+      :cancel-label="t('common.cancel')"
+      :busy="removing"
+      :busy-label="t('common.loading')"
+      @confirm="confirmRemove"
+      @cancel="cancelRemove"
+    />
   </section>
 </template>
