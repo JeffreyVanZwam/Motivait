@@ -11,7 +11,7 @@ const wide = computed(() => route.path.includes('/onboarding'))
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <AppMark inverted class="size-7" />
+          <AppMark class="size-14" />
           <p class="font-display text-2xl font-semibold tracking-tight">
             {{ $t('app.name') }}
           </p>

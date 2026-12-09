@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dossierFromLegacy, type BrandDossier } from '~~/shared/dossier'
+import { fontFaceCss, fontFamilies, fontStylesheetHrefs, googleFontHref, mergeFonts, normalizeFonts, type BrandFont } from '~~/shared/fonts'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
@@ -12,7 +13,7 @@ const me = await api<{ brand: {
   audience: string | null
   toneOfVoice: string | null
   colors: string[]
-  fonts: string[]
+  fonts: BrandFont[]
   logoMediaId: string | null
   imageIds: string[]
   dossier?: unknown
@@ -26,8 +27,9 @@ const brand = reactive({
   audience: me.brand?.audience || '',
   toneOfVoice: me.brand?.toneOfVoice || '',
   colors: me.brand?.colors.join(', ') || '',
-  fonts: me.brand?.fonts.join(', ') || '',
+  fonts: fontFamilies(me.brand?.fonts),
 })
+const storedFonts = ref<BrandFont[]>(normalizeFonts(me.brand?.fonts))
 const images = ref(me.brand?.imageIds || [])
 const logo = ref<string | null>(me.brand?.logoMediaId || null)
 const dossier = ref<BrandDossier | null>(me.brand?.dossier ? dossierFromLegacy(me.brand) : null)
@@ -78,17 +80,21 @@ const tabs = computed(() => [
   { id: 'dossier', label: t('brain.dossier') },
 ])
 const swatches = computed(() => brand.colors.split(',').map(item => item.trim()).filter(Boolean))
-const fontNames = computed(() => brand.fonts.split(',').map(item => item.trim()).filter(Boolean))
+const previewFonts = computed(() => mergeFonts(brand.fonts, storedFonts.value).map(font => ({
+  family: font.family,
+  href: font.href || googleFontHref(font.family),
+})))
 const fontStack = computed(() => {
-  if (!fontNames.value.length) return 'inherit'
-  return fontNames.value.map(name => `"${name.replace(/"/g, '')}"`).join(', ')
+  if (!previewFonts.value.length) return 'inherit'
+  return previewFonts.value.map(font => `"${font.family.replace(/"/g, '')}"`).join(', ')
 })
-const fontHref = computed(() => {
-  const first = fontNames.value[0]
-  if (!first || first.length > 60 || !/^[\p{L}\p{N} .'-]+$/u.test(first)) return ''
-  return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(first).replace(/%20/g, '+')}:wght@400;600;700&display=swap`
+useHead({
+  link: computed(() => fontStylesheetHrefs(previewFonts.value).map(href => ({ rel: 'stylesheet', href }))),
+  style: computed(() => {
+    const css = fontFaceCss(previewFonts.value)
+    return css ? [{ innerHTML: css }] : []
+  }),
 })
-useHead({ link: computed(() => fontHref.value ? [{ rel: 'stylesheet', href: fontHref.value }] : []) })
 
 type ExtractedBrand = {
   websiteUrl: string | null
@@ -98,7 +104,7 @@ type ExtractedBrand = {
   audience: string | null
   toneOfVoice: string | null
   colors: string[]
-  fonts: string[]
+  fonts: BrandFont[]
   logoMediaId: string | null
   imageIds: string[]
   dossier?: unknown
@@ -112,7 +118,8 @@ function applyExtracted(source: ExtractedBrand) {
   brand.audience = source.audience || ''
   brand.toneOfVoice = source.toneOfVoice || ''
   brand.colors = (source.colors || []).join(', ')
-  brand.fonts = (source.fonts || []).join(', ')
+  storedFonts.value = normalizeFonts(source.fonts)
+  brand.fonts = fontFamilies(source.fonts)
   images.value = source.imageIds || []
   logo.value = source.logoMediaId
   dossier.value = source.dossier ? dossierFromLegacy(source) : null
@@ -165,7 +172,7 @@ async function save() {
       body: {
         ...brand,
         colors: brand.colors.split(',').map(item => item.trim()).filter(Boolean),
-        fonts: brand.fonts.split(',').map(item => item.trim()).filter(Boolean),
+        fonts: mergeFonts(brand.fonts, storedFonts.value),
         dossier: dossier.value || undefined,
       },
     })

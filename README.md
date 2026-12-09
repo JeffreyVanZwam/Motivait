@@ -1,10 +1,10 @@
-# Linde
+# Motivait
 
 ## We are actively looking for contributors to this project! Check "Contributing" tab for details
 
-Linde is a local-first marketing dashboard built with Nuxt. Register, point it at a website, and let Brain extract a brand profile. From there, chat for strategy, social posts, SEO/GEO articles and outreach. The default text model is free and needs no key. OpenAI, Anthropic and Gemini stay available when you add your own keys.
+Motivait is a local-first marketing dashboard built with Nuxt. Register, point it at a website, and let Brain extract a brand profile. From there, chat for strategy, social posts, SEO/GEO articles and outreach. The default text model is free and needs no key. OpenAI, Anthropic and Gemini stay available when you add your own keys.
 
-Social publishing supports LinkedIn, Facebook, Instagram, YouTube and TikTok. On Accounts you save a developer app, then log in at the platform to connect a profile or page. Facebook and Instagram are separate logins and can share one Meta app. Pick a theme in the header (Cyprus, Plum, Alabaster or Mint). On a phone, Linde installs as a PWA.
+Social publishing supports LinkedIn, Facebook, Instagram, YouTube and TikTok. On Accounts you save a developer app, then log in at the platform to connect a profile or page. Facebook and Instagram are separate logins and can share one Meta app. Pick a theme in the header (Cyprus, Plum, Alabaster or Mint). On a phone, Motivait installs as a PWA.
 
 The app runs on your machine. PocketBase, uploads and API keys stay local unless you point file storage at S3.
 

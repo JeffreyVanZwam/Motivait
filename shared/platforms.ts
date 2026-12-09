@@ -1,17 +1,18 @@
-export const chatModules = ['strategy', 'social', 'seo', 'outreach', 'team'] as const
+export const chatModules = ['strategy', 'social', 'seo', 'outreach', 'code', 'team'] as const
 export type ChatModule = (typeof chatModules)[number]
 
 export function conversationPath(module: string, id: string) {
   if (module === 'strategy') return `/strategy/${id}`
   if (module === 'social') return `/social/chat/${id}`
   if (module === 'seo') return `/seo/chat/${id}`
+  if (module === 'code') return `/code/${id}`
   if (module === 'team') return `/team/${id}`
   return `/outreach/chat/${id}`
 }
 
 export function chatModuleForAgent(agent: { kind: string, module: string }): ChatModule {
   if (agent.kind === 'orchestrator') return 'team'
-  if (agent.module === 'strategy' || agent.module === 'social' || agent.module === 'seo' || agent.module === 'outreach') return agent.module
+  if (agent.module === 'strategy' || agent.module === 'social' || agent.module === 'seo' || agent.module === 'outreach' || agent.module === 'code') return agent.module
   return 'team'
 }
 
@@ -23,6 +24,7 @@ export function moduleHome(module: string) {
   if (module === 'strategy') return '/strategy'
   if (module === 'social') return '/social'
   if (module === 'seo') return '/seo'
+  if (module === 'code') return '/code'
   if (module === 'team') return '/team'
   return '/outreach'
 }

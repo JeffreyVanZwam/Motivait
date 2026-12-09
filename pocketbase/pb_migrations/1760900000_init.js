@@ -393,7 +393,7 @@ migrate((app) => {
   }))
 
   const settings = app.settings()
-  settings.meta.appName = 'Linde'
+  settings.meta.appName = 'Motivait'
   settings.meta.appURL = 'http://localhost:3000'
   app.save(settings)
 }, (app) => {

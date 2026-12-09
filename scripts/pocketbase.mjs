@@ -28,8 +28,8 @@ export function loadEnv() {
 
 export function pocketbaseDefaults() {
   process.env.POCKETBASE_URL ||= 'http://127.0.0.1:8090'
-  process.env.POCKETBASE_ADMIN_EMAIL ||= 'admin@linde.local'
-  process.env.POCKETBASE_ADMIN_PASSWORD ||= 'linde-local-admin'
+  process.env.POCKETBASE_ADMIN_EMAIL ||= 'admin@motivait.local'
+  process.env.POCKETBASE_ADMIN_PASSWORD ||= 'motivait-local-admin'
 }
 
 function assetName() {

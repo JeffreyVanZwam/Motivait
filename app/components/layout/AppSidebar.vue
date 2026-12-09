@@ -23,6 +23,7 @@ const groups = computed(() => {
         { to: '/social', label: t('nav.social'), icon: 'solar:share-circle-bold-duotone' },
         { to: '/seo', label: t('nav.seo'), icon: 'solar:document-text-bold-duotone' },
         { to: '/outreach', label: t('nav.outreach'), icon: 'solar:letter-bold-duotone' },
+        { to: '/code', label: t('nav.code'), icon: 'solar:code-square-bold-duotone' },
       ],
     },
     {
@@ -86,7 +87,7 @@ async function logout() {
       : 'max-lg:hidden'"
   >
     <NuxtLink :to="localePath('/')" class="flex shrink-0 items-center gap-3 px-1" @click="open = false">
-      <AppMark inverted class="size-8" />
+      <AppMark mark class="size-9" />
       <span>
         <span class="block font-display text-lg font-semibold tracking-tight">{{ t('app.name') }}</span>
         <span class="block text-xs text-sidebar-muted">{{ t('nav.dashboard') }}</span>

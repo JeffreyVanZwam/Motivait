@@ -16,7 +16,7 @@ x509_extensions = v3_ca
 prompt = no
 
 [dn]
-CN = Linde Local CA
+CN = Motivait Local CA
 
 [v3_ca]
 basicConstraints = critical, CA:TRUE
@@ -245,7 +245,7 @@ export function startDualServer({ publicPort, internalPort, pocketbasePort, tls 
   return new Promise((resolvePromise, reject) => {
     router.once('error', reject)
     router.listen(publicPort, () => {
-      console.log(`Linde: http://localhost:${publicPort} en https://localhost:${publicPort}`)
+      console.log(`Motivait: http://localhost:${publicPort} en https://localhost:${publicPort}`)
       resolvePromise(router)
     })
   })

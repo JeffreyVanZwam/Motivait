@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio'
 import { generateObject } from 'ai'
 import { z } from 'zod'
 import { legacyFromDossier, type BrandDossier } from '~~/shared/dossier'
+import { collectBrandFonts, type BrandFont } from '~~/shared/fonts'
 import { aiConfig, getLanguageModel, hasLanguageModel } from '../ai'
 import { saveMedia } from '../media'
 import { generateDossier } from './dossier'
@@ -16,14 +17,13 @@ const brandSchema = z.object({
   fonts: z.array(z.string()).max(4),
 })
 
-export type ExtractedBrand = z.infer<typeof brandSchema> & {
+export type ExtractedBrand = Omit<z.infer<typeof brandSchema>, 'fonts'> & {
   websiteUrl: string
   logoMediaId: string | null
   imageIds: string[]
+  fonts: BrandFont[]
   dossier: BrandDossier
 }
-
-const genericFonts = new Set(['inherit', 'initial', 'unset', 'serif', 'sans-serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'emoji', 'cursive', 'fantasy'])
 
 export async function extractBrand(userId: string, brandId: string, websiteUrl: string, locale: 'nl' | 'en'): Promise<ExtractedBrand> {
   const page = await readSite(websiteUrl)
@@ -46,7 +46,7 @@ export async function extractBrand(userId: string, brandId: string, websiteUrl: 
     audience: '',
     toneOfVoice: '',
     colors: page.colors.slice(0, 6),
-    fonts: page.fonts.slice(0, 4),
+    fonts: page.fonts.map(font => font.family).slice(0, 4),
   }
 
   const [narrative, dossier] = await Promise.all([
@@ -71,7 +71,7 @@ export async function extractBrand(userId: string, brandId: string, websiteUrl: 
     audience: legacy.audience || narrative.audience,
     toneOfVoice: legacy.toneOfVoice || narrative.toneOfVoice,
     colors: narrative.colors,
-    fonts: narrative.fonts,
+    fonts: page.fonts.slice(0, 4),
     dossier,
   }
 }
@@ -93,7 +93,7 @@ async function narrate(page: Awaited<ReturnType<typeof readPage>>, locale: 'nl' 
         `Titel: ${page.title}`,
         `Beschrijving: ${page.description}`,
         `Kleuren: ${page.colors.join(', ')}`,
-        `Fonts: ${page.fonts.join(', ')}`,
+        `Fonts: ${page.fonts.map(font => font.family).join(', ')}`,
         `Tekst:\n${page.text.slice(0, 16_000)}`,
       ].join('\n\n'),
     })
@@ -142,26 +142,30 @@ async function readPage(rawUrl: string) {
   const html = (await response.text()).slice(0, 1_500_000)
   const $ = cheerio.load(html)
   const copy = readCopy($, response.url)
-  const styles: string[] = []
+  const sheets: Array<{ css: string, base: string }> = []
   $('style').each((_, element) => {
-    styles.push($(element).text())
+    const css = $(element).text()
+    if (css.trim()) sheets.push({ css, base: response.url })
   })
   const stylesheetUrls = $('link[rel="stylesheet"]')
-    .map((_, element) => $(element).attr('href'))
+    .map((_, element) => $(element).attr('href') || '')
     .get()
     .filter(Boolean)
-    .slice(0, 3) as string[]
-  for (const href of stylesheetUrls) {
+  const fontFirst = stylesheetUrls.filter(isFontLink)
+  const ordered = [...fontFirst, ...stylesheetUrls.filter(href => !fontFirst.includes(href))].slice(0, 6)
+  const fontStylesheets: string[] = []
+  for (const href of ordered) {
     try {
       const cssUrl = new URL(href, response.url)
+      if (isFontLink(cssUrl.href)) fontStylesheets.push(cssUrl.href)
       const css = await fetch(cssUrl, { signal: AbortSignal.timeout(6_000) })
-      if (css.ok) styles.push((await css.text()).slice(0, 200_000))
+      if (css.ok) sheets.push({ css: (await css.text()).slice(0, 200_000), base: cssUrl.href })
     }
     catch {
       continue
     }
   }
-  const css = styles.join('\n')
+  const css = sheets.map(sheet => sheet.css).join('\n')
   const imageUrls = unique([
     $('meta[property="og:image"]').attr('content'),
     ...$('img').map((_, element) => $(element).attr('src')).get(),
@@ -174,7 +178,7 @@ async function readPage(rawUrl: string) {
     ...copy,
     links: rankLinks(collectAnchors($), response.url),
     colors: topColors(css),
-    fonts: topFonts(css),
+    fonts: collectBrandFonts(sheets, fontStylesheets),
     imageUrls,
     logoUrl,
   }
@@ -355,17 +359,8 @@ function topColors(css: string) {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([color]) => color)
 }
 
-function topFonts(css: string) {
-  const counts = new Map<string, number>()
-  const matches = css.match(/font-family\s*:\s*([^;}{]+)/gi) || []
-  for (const match of matches) {
-    const family = match.split(':').slice(1).join(':').split(',')[0]?.trim().replace(/['"]/g, '')
-    if (!family) continue
-    const key = family.toLowerCase()
-    if (genericFonts.has(key)) continue
-    counts.set(family, (counts.get(family) || 0) + 1)
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([font]) => font)
+function isFontLink(href: string) {
+  return /fonts\.googleapis\.com|use\.typekit\.net|p\.typekit\.net|fontshare\.com|fonts\.adobe\.com/i.test(href)
 }
 
 function unique(values: string[]) {

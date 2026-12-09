@@ -1,4 +1,4 @@
-export const themeIds = ['cyprus', 'plum', 'alabaster', 'mint', 'persia', 'kiwi', 'caramel'] as const
+export const themeIds = ['motivait', 'cyprus', 'plum', 'alabaster', 'mint', 'persia', 'kiwi', 'caramel'] as const
 
 export type ThemeId = typeof themeIds[number]
 
@@ -13,6 +13,7 @@ export const themes: Record<ThemeId, {
   glow2From: string
   glow2To: string
 }> = {
+  motivait: { accent: '#2a6670', glowFrom: '#e8f4f6', glowTo: '#79aeb6', glow2From: '#eeeff8', glow2To: '#8589b6' },
   cyprus: { accent: '#0d4f4b', glowFrom: '#e7ffe8', glowTo: '#1aa86a', glow2From: '#ffe8d2', glow2To: '#ff7a2f' },
   plum: { accent: '#5b2152', glowFrom: '#ffe4f3', glowTo: '#a33d8b', glow2From: '#fff0d2', glow2To: '#f59e0b' },
   alabaster: { accent: '#8b004a', glowFrom: '#ffe0ec', glowTo: '#d1006a', glow2From: '#fff6c8', glow2To: '#f5c400' },

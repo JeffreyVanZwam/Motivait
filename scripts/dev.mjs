@@ -64,7 +64,7 @@ catch (error) {
 const app = spawn(process.execPath, [resolve(root, 'node_modules/nuxt/bin/nuxt.mjs'), mode, '--host', '127.0.0.1', '--port', String(internalPort)], {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, HOST: '127.0.0.1', PORT: String(internalPort), LINDE_PUBLIC_PORT: String(publicPort) },
+  env: { ...process.env, HOST: '127.0.0.1', PORT: String(internalPort), MOTIVAIT_PUBLIC_PORT: String(publicPort) },
 })
 
 function shutdown() {

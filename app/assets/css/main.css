@@ -76,6 +76,23 @@
 }
 
 :root,
+[data-theme="motivait"] {
+  --accent-on-light: #2a6670;
+  --accent-on-dark: #c9e7eb;
+  --accent-2-on-light: #4c5088;
+  --accent-2-on-dark: #d4d6ee;
+  --glow-from: #e8f4f6;
+  --glow-via: #a9cfd5;
+  --glow-to: #79aeb6;
+  --glow-ink: #16383d;
+  --glow2-from: #eeeff8;
+  --glow2-via: #b7bad6;
+  --glow2-to: #8589b6;
+  --glow2-ink: #2a2d4d;
+  --contrast: #79aeb6;
+  --contrast-ink: #16383d;
+}
+
 [data-theme="cyprus"] {
   --accent-on-light: #0d4f4b;
   --accent-on-dark: #7dffe8;

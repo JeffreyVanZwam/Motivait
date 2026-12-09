@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { dossierFromLegacy, type BrandDossier } from '~~/shared/dossier'
+import { fontFamilies, mergeFonts, type BrandFont } from '~~/shared/fonts'
 
 definePageMeta({ layout: 'focus' })
 const { t, locale } = useI18n()
@@ -18,7 +19,7 @@ type Brand = {
   audience: string | null
   toneOfVoice: string | null
   colors: string[]
-  fonts: string[]
+  fonts: BrandFont[]
   logoMediaId: string | null
   imageIds: string[]
   dossier?: unknown
@@ -45,7 +46,7 @@ function applyBrand(source: Brand | null | undefined) {
   }
   url.value = source.websiteUrl || ''
   colors.value = (source.colors || []).join(', ')
-  fonts.value = (source.fonts || []).join(', ')
+  fonts.value = fontFamilies(source.fonts)
   dossier.value = dossierFromLegacy(source)
 }
 
@@ -112,7 +113,7 @@ async function save() {
       body: {
         ...brand.value,
         colors: colors.value.split(',').map(item => item.trim()).filter(Boolean),
-        fonts: fonts.value.split(',').map(item => item.trim()).filter(Boolean),
+        fonts: mergeFonts(fonts.value, brand.value.fonts),
         dossier: dossier.value,
         onboardingCompleted: true,
       },

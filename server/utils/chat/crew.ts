@@ -9,7 +9,8 @@ import { findAgentBySlug, findSkill, listLinks, listSkills } from '../agents/rec
 import type { AgentRecord } from '../agents/records'
 import { completeText } from '../complete'
 import { oneRecord, updateRecord } from '../pb'
-import { proposalTools } from './agentTools'
+import { githubBrief } from '../github/client'
+import { proposalTools, toolsForAgent } from './agentTools'
 
 export async function agentInstructions(agent: AgentRecord, limit = 12_000) {
   const links = await listLinks(agent.id)
@@ -45,11 +46,16 @@ export async function askAgent(input: {
   const limits = classicContextLimits()
   const instructions = await agentInstructions(agent, limits?.agent)
   const language = input.locale === 'en' ? 'Answer in English.' : 'Antwoord in het Nederlands.'
+  const writing = agent.module === 'code'
+  const guard = writing
+    ? `${await githubBrief(input.userId, input.brandId)}\n\nJe mag een branch en een pull request maken in een gekozen repository. Merge niet en push niet naar de standaardbranch.`
+    : 'Geef een voorstel. Publiceer niets en verstuur niets.'
   const text = await replyAs(
     agent,
     input.conversationId,
-    `${language}\n\n${instructions}\n\nMerkprofiel:\n${brandInstructions(brand, [], limits?.brand)}\n\nGeef een voorstel. Publiceer niets en verstuur niets.`,
+    `${language}\n\n${instructions}\n\nMerkprofiel:\n${brandInstructions(brand, [], limits?.brand)}\n\n${guard}`,
     input.task.slice(0, limits ? 2000 : 4000),
+    writing,
   )
   await createMessage({ conversationId: input.conversationId, role: 'assistant', content: text, agentId: agent.id, speaker: agent.name })
   return { agent: agent.name, text }
@@ -120,13 +126,13 @@ export async function applyBrainPending(userId: string, brandId: string) {
   return { saved: field }
 }
 
-async function replyAs(agent: AgentRecord, conversationId: string, instructions: string, prompt: string) {
+async function replyAs(agent: AgentRecord, conversationId: string, instructions: string, prompt: string, write = false) {
   const { text } = await generateText({
     model: getLanguageModel(),
     instructions,
     prompt,
-    tools: proposalTools(agent, conversationId),
-    stopWhen: stepCountIs(3),
+    tools: write ? toolsForAgent(agent, conversationId, 'nl', () => prompt) : proposalTools(agent, conversationId),
+    stopWhen: stepCountIs(write ? 10 : 3),
     maxRetries: aiConfig().tier === 'free' ? 0 : 1,
     abortSignal: AbortSignal.timeout(120_000),
   })

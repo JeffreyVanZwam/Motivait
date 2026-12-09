@@ -1,4 +1,5 @@
 import { coerceDossier, legacyFromDossier, type BrandDossier } from '~~/shared/dossier'
+import { normalizeFonts, type BrandFont } from '~~/shared/fonts'
 import { parseJson } from './http'
 import type { BrandRow, WritingRule } from './rows'
 import { findBrand, saveBrandRecord } from './store'
@@ -10,7 +11,7 @@ export type BrandView = {
   logoMediaId: string | null
   imageIds: string[]
   colors: string[]
-  fonts: string[]
+  fonts: BrandFont[]
   whoTheyAre: string | null
   whatTheyDo: string | null
   audience: string | null
@@ -32,7 +33,7 @@ export function toBrandView(row: BrandRow): BrandView {
     logoMediaId: row.logoMediaId,
     imageIds: parseJson<string[]>(row.imageIdsJson, []),
     colors: parseJson<string[]>(row.colorsJson, []),
-    fonts: parseJson<string[]>(row.fontsJson, []),
+    fonts: normalizeFonts(parseJson<unknown>(row.fontsJson, [])),
     whoTheyAre: row.whoTheyAre,
     whatTheyDo: row.whatTheyDo,
     audience: row.audience,
@@ -58,7 +59,7 @@ export async function getBrand(userId: string) {
   return row ? toBrandView(row) : null
 }
 
-export async function saveBrand(userId: string, input: Partial<Omit<BrandView, 'dossier'>> & { dossier?: unknown, onboardingCompleted?: boolean }) {
+export async function saveBrand(userId: string, input: Partial<Omit<BrandView, 'dossier' | 'fonts'>> & { dossier?: unknown, fonts?: unknown, onboardingCompleted?: boolean }) {
   const existing = await findBrand(userId)
   const current = existing ? toBrandView(existing) : null
   const dossier = input.dossier !== undefined
@@ -74,7 +75,7 @@ export async function saveBrand(userId: string, input: Partial<Omit<BrandView, '
     logoMediaId: input.logoMediaId ?? current?.logoMediaId ?? null,
     imageIds: input.imageIds ?? current?.imageIds ?? [],
     colors: input.colors ?? current?.colors ?? [],
-    fonts: input.fonts ?? current?.fonts ?? [],
+    fonts: input.fonts !== undefined ? normalizeFonts(input.fonts) : (current?.fonts ?? []),
     whoTheyAre: derived ? derived.whoTheyAre : (input.whoTheyAre ?? current?.whoTheyAre ?? null),
     whatTheyDo: derived ? derived.whatTheyDo : (input.whatTheyDo ?? current?.whatTheyDo ?? null),
     audience: derived ? derived.audience : (input.audience ?? current?.audience ?? null),
@@ -98,7 +99,7 @@ export function brandInstructions(brand: BrandView | null, notes: Array<{ kind: 
     `Doelgroep: ${brand.audience || 'onbekend'}`,
     `Tone of voice: ${brand.toneOfVoice || 'onbekend'}`,
     `Kleuren: ${brand.colors.join(', ') || 'onbekend'}`,
-    `Fonts: ${brand.fonts.join(', ') || 'onbekend'}`,
+    `Fonts: ${brand.fonts.map(font => font.family).join(', ') || 'onbekend'}`,
     `Artikelen-URL: ${brand.articlesUrl || 'niet ingesteld'}`,
     brand.dossier ? dossierBrief(brand.dossier) : '',
     rules.length ? `Schrijfregels voor social posts:\n${rules.map(rule => `- ${rule.text}`).join('\n')}` : '',

@@ -1,13 +1,13 @@
 import { themeIds, themes, type ColorMode, type ThemeId } from '~~/shared/themes'
 
 export function useTheme() {
-  const stored = useCookie<string>('linde-theme', {
-    default: () => 'cyprus',
+  const stored = useCookie<string>('motivait-theme', {
+    default: () => 'motivait',
     sameSite: 'lax',
     path: '/',
     maxAge: 60 * 60 * 24 * 400,
   })
-  const modeStored = useCookie<string>('linde-mode', {
+  const modeStored = useCookie<string>('motivait-mode', {
     default: () => '',
     sameSite: 'lax',
     path: '/',
@@ -16,7 +16,7 @@ export function useTheme() {
 
   const id = computed<ThemeId>({
     get() {
-      return themeIds.includes(stored.value as ThemeId) ? stored.value as ThemeId : 'cyprus'
+      return themeIds.includes(stored.value as ThemeId) ? stored.value as ThemeId : 'motivait'
     },
     set(value) {
       stored.value = value

@@ -9,7 +9,10 @@ const schema = z.object({
   logoMediaId: z.string().nullable().optional(),
   imageIds: z.array(z.string()).optional(),
   colors: z.array(z.string()).optional(),
-  fonts: z.array(z.string()).optional(),
+  fonts: z.array(z.union([
+    z.string().max(200),
+    z.object({ family: z.string().max(80), href: z.string().max(500).optional() }),
+  ])).max(8).optional(),
   whoTheyAre: z.string().nullable().optional(),
   whatTheyDo: z.string().nullable().optional(),
   audience: z.string().nullable().optional(),

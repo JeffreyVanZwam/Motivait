@@ -1,14 +1,30 @@
 <script setup lang="ts">
 const { t } = useI18n()
 const api = useRequestFetch()
-type Agent = { id: string, name: string, slug: string, role: string, systemPrompt: string, color: string, avatarId: string | null, kind: string, enabled: boolean, skills: Array<{ skillSlug: string | null, skillId: string | null }> }
+type Agent = { id: string, name: string, slug: string, role: string, systemPrompt: string, color: string, avatarId: string | null, kind: string, module: string, enabled: boolean, skills: Array<{ skillSlug: string | null, skillId: string | null }> }
 const agents = ref(await api<Agent[]>('/api/agents'))
+syncSidebar()
+
+function syncSidebar() {
+  const sidebar = useNuxtData<Array<{ id: string, slug: string, name: string, kind: string, avatarId: string | null, enabled: boolean }>>('sidebar-agents')
+  sidebar.data.value = agents.value.map(agent => ({
+    id: agent.id,
+    slug: agent.slug,
+    name: agent.name,
+    kind: agent.kind,
+    avatarId: agent.avatarId,
+    enabled: agent.enabled,
+  }))
+}
 const presets = ref<Array<{ id: string, url: string }>>([])
 const picker = ref<Agent | null>(null)
 const form = reactive({ name: '', role: '', systemPrompt: '' })
 const error = ref('')
 const busy = ref(false)
 const avatarBusy = ref('')
+const repoOpen = ref(false)
+const { status: github, refresh: refreshGithub } = useGithub()
+await refreshGithub().catch(() => null)
 
 async function create() {
   busy.value = true
@@ -16,6 +32,7 @@ async function create() {
   try {
     await api('/api/agents', { method: 'POST', body: form })
     agents.value = await api<Agent[]>('/api/agents')
+    syncSidebar()
     form.name = ''
     form.role = ''
     form.systemPrompt = ''
@@ -110,9 +127,14 @@ async function uploadAvatar(agent: Agent, file: File) {
         <UiInput v-model="agent.role" />
         <UiTextarea v-model="agent.systemPrompt" :rows="4" />
         <p class="text-xs text-muted">{{ agent.skills.map(skill => skill.skillSlug || skill.skillId).filter(Boolean).join(', ') }}</p>
+        <div v-if="agent.module === 'code'" class="flex flex-wrap items-center gap-2">
+          <p class="text-xs text-muted">{{ github?.active ? t('github.active', { repo: github.active }) : t('github.none') }}</p>
+          <UiButton type="button" variant="ghost" @click="repoOpen = true">{{ t('github.choose') }}</UiButton>
+        </div>
         <UiButton type="button" variant="ghost" @click="save(agent)">{{ t('common.save') }}</UiButton>
       </div>
     </article>
+    <AgentRepoDialog v-if="repoOpen" @close="repoOpen = false" />
     <AgentAvatarDialog
       v-if="picker"
       :presets="presets"

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { chatModuleForAgent } from '~~/shared/platforms'
+import { conversationTitle } from '../../utils/chat/title'
 import { welcomeMessage } from '../../utils/agents/welcome'
 import { ensureWorkspace } from '../../utils/agents/seed'
 import { findAgentBySlug, findSkill, listLinks } from '../../utils/agents/records'
@@ -20,23 +21,24 @@ export default defineEventHandler(async (event) => {
   const agent = await findAgentBySlug(user.id, brand.id, input.slug)
   if (!agent || !agent.enabled) apiError(404, 'Agent niet gevonden')
   const skills = await skillNames(agent.id, user.id, brand.id)
+  const welcome = welcomeMessage({
+    name: agent.name,
+    role: agent.role,
+    kind: agent.kind,
+    skills,
+    locale: input.locale,
+  })
   const id = await createConversation({
     userId: user.id,
     brandId: brand.id,
     module: chatModuleForAgent(agent),
-    title: agent.name,
+    title: conversationTitle(welcome) || agent.role || agent.name,
     agentId: agent.id,
   })
   await createMessage({
     conversationId: id,
     role: 'assistant',
-    content: welcomeMessage({
-      name: agent.name,
-      role: agent.role,
-      kind: agent.kind,
-      skills,
-      locale: input.locale,
-    }),
+    content: welcome,
     agentId: agent.id,
     speaker: agent.name,
   })

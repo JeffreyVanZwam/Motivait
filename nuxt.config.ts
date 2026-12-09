@@ -5,17 +5,17 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   app: {
     head: {
-      title: 'Linde',
+      title: 'Motivait',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'description', content: 'Linde is een lokaal marketingdashboard voor merk, social, SEO en outreach.' },
-        { name: 'theme-color', content: '#004643' },
+        { name: 'description', content: 'Motivait is een lokaal marketingdashboard voor merk, social, SEO en outreach.' },
+        { name: 'theme-color', content: '#79aeb6' },
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        { name: 'apple-mobile-web-app-title', content: 'Linde' },
+        { name: 'apple-mobile-web-app-title', content: 'Motivait' },
       ],
       link: [
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', href: '/favicon.png' },
         { rel: 'apple-touch-icon', href: '/icons/icon-192.png' },
         { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
@@ -31,10 +31,10 @@ export default defineNuxtConfig({
     optimizeDeps: {
       include: ['motion-v', 'cropperjs', 'pocketbase'],
     },
-    server: process.env.LINDE_PUBLIC_PORT
+    server: (process.env.MOTIVAIT_PUBLIC_PORT || process.env.LINDE_PUBLIC_PORT)
       ? {
           allowedHosts: true,
-          ws: { clientPort: Number(process.env.LINDE_PUBLIC_PORT) },
+          ws: { clientPort: Number(process.env.MOTIVAIT_PUBLIC_PORT || process.env.LINDE_PUBLIC_PORT) },
         }
       : undefined,
   },
@@ -60,8 +60,8 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     pocketbaseUrl: process.env.POCKETBASE_URL || 'http://127.0.0.1:8090',
-    pocketbaseAdminEmail: process.env.POCKETBASE_ADMIN_EMAIL || 'admin@linde.local',
-    pocketbaseAdminPassword: process.env.POCKETBASE_ADMIN_PASSWORD || 'linde-local-admin',
+    pocketbaseAdminEmail: process.env.POCKETBASE_ADMIN_EMAIL || 'admin@motivait.local',
+    pocketbaseAdminPassword: process.env.POCKETBASE_ADMIN_PASSWORD || 'motivait-local-admin',
     encryptionKey: process.env.ENCRYPTION_KEY || '',
     aiProvider: process.env.AI_PROVIDER || 'free',
     freeBaseUrl: process.env.FREE_BASE_URL || 'https://text.pollinations.ai/v1',

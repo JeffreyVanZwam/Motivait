@@ -3,7 +3,7 @@
 
 # Contributing
 
-Linde is a local Nuxt app, licensed under MIT. Contributions are welcome when they make a module smaller, clearer or more reliable. We welcome code contributors, translators, and many more!
+Motivait is a local Nuxt app, licensed under MIT. Contributions are welcome when they make a module smaller, clearer or more reliable. We welcome code contributors, translators, and many more!
 
 ## Setup
 

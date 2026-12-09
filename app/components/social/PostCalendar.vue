@@ -50,8 +50,8 @@ const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const hourHeight = 64
 const hatch = 'repeating-linear-gradient(-45deg, transparent, transparent 6px, color-mix(in srgb, var(--ink) 9%, transparent) 6px, color-mix(in srgb, var(--ink) 9%, transparent) 7px)'
-const storageKey = 'linde.calendar.hiddenAccounts'
-const modeKey = 'linde.calendar.mode'
+const storageKey = 'motivait.calendar.hiddenAccounts'
+const modeKey = 'motivait.calendar.mode'
 const modes = ['day', 'week', 'month'] as const
 
 const mode = ref<(typeof modes)[number]>('week')
@@ -156,7 +156,7 @@ onUnmounted(() => {
 
 function readMode() {
   try {
-    const raw = localStorage.getItem(modeKey)
+    const raw = localStorage.getItem(modeKey) ?? localStorage.getItem('linde.calendar.mode')
     if (raw === 'day' || raw === 'week' || raw === 'month') return raw
   }
   catch {
@@ -167,7 +167,7 @@ function readMode() {
 
 function readHidden() {
   try {
-    const raw = localStorage.getItem(storageKey)
+    const raw = localStorage.getItem(storageKey) ?? localStorage.getItem('linde.calendar.hiddenAccounts')
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []

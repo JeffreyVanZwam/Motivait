@@ -23,6 +23,7 @@ import {
   userActivated,
   userApproved,
 } from './crew'
+import { codeTools } from './codeTools'
 import { outreachTools, seoTools, socialTools } from './moduleTools'
 import type { AgentRecord } from '../agents/records'
 
@@ -61,6 +62,7 @@ export function proposalTools(agent: AgentRecord, conversationId: string) {
   const tools: Record<string, unknown> = { ...specialistTools(agent, conversationId, () => '') }
   delete tools.createMauticFlow
   delete tools.activateMauticFlow
+  delete tools.commitRepoFiles
   return tools as ReturnType<typeof specialistTools>
 }
 
@@ -75,7 +77,7 @@ function orchestratorTools(agent: AgentRecord, conversationId: string, locale: '
     ...mauticTools(userId, brandId, conversationId, latestUserText),
     listAccounts: accounts.listAccounts,
     askAgent: tool({
-      description: 'Vraag één specialist om een deelantwoord. Gebruik de slug: strategie, social, seo of mail.',
+      description: 'Vraag één specialist om een deelantwoord. Gebruik de slug: strategie, social, seo, mail of developer.',
       inputSchema: z.object({ slug: z.string(), task: z.string().min(1).max(4000) }),
       execute: async (input) => {
         return askAgent({ userId, brandId, conversationId, slug: input.slug, task: input.task, locale })
@@ -120,6 +122,7 @@ function specialistTools(agent: AgentRecord, conversationId: string, latestUserT
       ...mauticTools(userId, brandId, conversationId, latestUserText),
     }
   }
+  if (agent.module === 'code') return { ...referenceTool(), ...codeTools(userId, brandId) }
   return {
     ...referenceTool(),
     searchWeb: tool({
@@ -186,7 +189,7 @@ function managerTools(userId: string, brandId: string) {
         name: z.string().min(1).max(80),
         role: z.string().max(200),
         systemPrompt: z.string().min(1).max(4000),
-        module: z.enum(['strategy', 'social', 'seo', 'outreach']).optional(),
+        module: z.enum(['strategy', 'social', 'seo', 'outreach', 'code']).optional(),
       }),
       execute: async (input) => {
         const color = '#3D5A80'

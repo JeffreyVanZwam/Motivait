@@ -12,6 +12,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const api = useRequestFetch()
 const open = ref(false)
+const root = ref<HTMLElement | null>(null)
 const creating = ref(false)
 const name = ref('')
 const confirmName = ref('')
@@ -27,6 +28,16 @@ async function load() {
 }
 
 await load()
+
+function closeOnOutside(event: PointerEvent) {
+  if (!open.value) return
+  const target = event.target
+  if (target instanceof Node && root.value?.contains(target)) return
+  open.value = false
+}
+
+onMounted(() => document.addEventListener('pointerdown', closeOnOutside))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside))
 
 const active = computed(() => brands.value.find(brand => brand.id === activeId.value) || null)
 const visible = computed(() => brands.value.filter(brand => !brand.archived))
@@ -94,7 +105,7 @@ async function remove() {
 </script>
 
 <template>
-  <div class="relative">
+  <div ref="root" class="relative">
     <button
       type="button"
       class="flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm transition"

@@ -9,8 +9,8 @@ function runtimePocketbase() {
   const config = useRuntimeConfig()
   return {
     url: config.pocketbaseUrl || 'http://127.0.0.1:8090',
-    email: config.pocketbaseAdminEmail || 'admin@linde.local',
-    password: config.pocketbaseAdminPassword || 'linde-local-admin',
+    email: config.pocketbaseAdminEmail || 'admin@motivait.local',
+    password: config.pocketbaseAdminPassword || 'motivait-local-admin',
   }
 }
 

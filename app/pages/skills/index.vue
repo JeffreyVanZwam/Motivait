@@ -50,6 +50,11 @@ async function upload(event: Event) {
 }
 
 async function edit(slug: string) {
+  const existing = data.value.custom.find(skill => skill.slug === slug)
+  if (existing) {
+    open.value = { ...existing }
+    return
+  }
   const skill = await api<Custom & { body?: string }>(`/api/skills?slug=${slug}`)
   open.value = { id: '', slug, name: skill.name, description: skill.description, instructions: skill.body || '' }
 }

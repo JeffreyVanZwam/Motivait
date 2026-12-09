@@ -17,6 +17,7 @@ const history = ref<ChatMessage[]>([])
 const asked = route.query.q
 const draft = ref(typeof asked === 'string' && (!props.conversationId || props.conversationId === 'new') ? asked.trim().slice(0, 4000) : '')
 const pending = ref('')
+const activity = ref('')
 const busy = ref(false)
 const error = ref('')
 
@@ -25,6 +26,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const skillDraft = ref<{ similarName: string } | null>(null)
 const flows = ref<FlowCard[]>([])
 const pendingBrain = ref<{ question?: string, value?: string } | null>(null)
+const repoOpen = ref(false)
+const { status: github, refresh: refreshGithub } = useGithub()
 
 const api = useRequestFetch()
 const agents = ref<Array<{ id: string, avatarId: string | null }>>([])
@@ -46,6 +49,7 @@ const canDelete = computed(() => Boolean(props.conversationId && props.conversat
 const listPath = computed(() => moduleHome(props.module))
 
 async function load() {
+  if (props.module === 'code') await refreshGithub().catch(() => null)
   if (!props.conversationId || props.conversationId === 'new') {
     history.value = []
     skillDraft.value = null
@@ -100,6 +104,7 @@ async function send() {
   error.value = ''
   busy.value = true
   pending.value = ''
+  activity.value = t('chat.preparing')
   history.value.push({ id: `local-${Date.now()}`, role: 'user', content })
   draft.value = ''
   const activeId = props.conversationId && props.conversationId !== 'new' ? props.conversationId : ''
@@ -127,10 +132,19 @@ async function send() {
     if (activeId) touch()
     const reader = response.body?.getReader()
     const decoder = new TextDecoder()
+    let buffer = ''
+    const events = (response.headers.get('content-type') || '').includes('ndjson')
     while (reader) {
       const chunk = await reader.read()
+      buffer += decoder.decode(chunk.value, { stream: !chunk.done })
+      if (!events) {
+        if (chunk.done) pending.value += buffer
+      }
+      else {
+        if (chunk.done && buffer.trim()) buffer += '\n'
+        buffer = takeEvents(buffer)
+      }
       if (chunk.done) break
-      pending.value += decoder.decode(chunk.value, { stream: true })
     }
   }
   catch (cause) {
@@ -139,6 +153,7 @@ async function send() {
   }
   finally {
     busy.value = false
+    activity.value = ''
   }
   if (createdId && (!props.conversationId || props.conversationId === 'new')) {
     promote(createdId)
@@ -149,7 +164,27 @@ async function send() {
   if (props.conversationId && props.conversationId !== 'new') {
     await load()
     pending.value = ''
+    if (error.value && history.value.some(message => message.role !== 'user' && message.content === error.value)) error.value = ''
   }
+}
+
+function takeEvents(buffer: string) {
+  const lines = buffer.split('\n')
+  const rest = lines.pop() ?? ''
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      const event = JSON.parse(trimmed) as { type?: string, text?: string }
+      if (event.type === 'status' && event.text) activity.value = event.text
+      else if (event.type === 'text' && event.text) pending.value += event.text
+      else if (event.type === 'error' && event.text) error.value = event.text
+    }
+    catch {
+      pending.value += line
+    }
+  }
+  return rest
 }
 
 const suggestions = computed(() => {
@@ -165,6 +200,9 @@ const suggestions = computed(() => {
   if (props.module === 'team') return locale.value === 'en'
     ? ['Which agent should handle this?', 'Interview me for the Brain.', 'Design a welcome flow.']
     : ['Welke agent moet dit oppakken?', 'Stel me vragen voor het Brain.', 'Ontwerp een welkomstflow.']
+  if (props.module === 'code') return locale.value === 'en'
+    ? ['Read the project and explain how a page is built.', 'Add a new page for this idea.']
+    : ['Lees het project en leg uit hoe een pagina is opgebouwd.', 'Maak een nieuwe pagina voor dit idee.']
   return locale.value === 'en'
     ? ['Build a three-step cold email sequence.', 'Write a short acquisition mail for our offer.']
     : ['Zet een reeks van drie acquisitiemails op.', 'Schrijf een korte acquisitiemail over ons aanbod.']
@@ -228,6 +266,10 @@ async function createFlow(id: string) {
   <div class="space-y-4">
     <AppBack :to="listPath" />
     <UiCard class="flex min-h-[32rem] flex-col">
+    <div v-if="module === 'code'" class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-soft px-4 py-3 text-sm">
+      <p>{{ github?.active ? t('github.active', { repo: github.active }) : t('github.none') }}</p>
+      <UiButton type="button" variant="ghost" @click="repoOpen = true">{{ t('github.choose') }}</UiButton>
+    </div>
     <div v-if="canDelete" class="mb-4 flex justify-end">
       <UiButton variant="danger" :disabled="busy || removing" @click="removeConversation">
         {{ removing ? t('common.loading') : t('chat.delete') }}
@@ -253,21 +295,19 @@ async function createFlow(id: string) {
         </p>
         </div>
       </article>
-      <article v-if="busy && !pending" class="msg-in max-w-3xl" :aria-label="t('chat.thinking')">
+      <article v-if="busy || pending" class="msg-in max-w-3xl" :aria-label="activity || t('chat.thinking')">
         <p class="text-xs uppercase tracking-wide text-muted">
           {{ t('chat.assistant') }}
         </p>
-        <div class="mt-2 flex items-center gap-1.5" aria-hidden="true">
-          <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-          <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-          <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
-        </div>
-      </article>
-      <article v-if="pending" class="max-w-3xl">
-        <p class="text-xs uppercase tracking-wide text-muted">
-          {{ t('chat.assistant') }}
+        <p v-if="busy" class="mt-2 flex items-center gap-2 text-sm text-ink">
+          <span class="flex shrink-0 items-center gap-1" aria-hidden="true">
+            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+            <span class="chat-think-dot size-1.5 rounded-full bg-muted" />
+          </span>
+          <span>{{ activity || t('chat.preparing') }}</span>
         </p>
-        <UiMarkdown class="mt-1" :source="pending" />
+        <UiMarkdown v-if="pending" class="mt-1" :source="pending" />
       </article>
     </div>
     <UiAlert class="mt-4" :message="error" />
@@ -332,5 +372,6 @@ async function createFlow(id: string) {
       {{ route.path }}
     </p>
     </UiCard>
+    <AgentRepoDialog v-if="repoOpen" @close="repoOpen = false" />
   </div>
 </template>

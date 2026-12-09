@@ -2,9 +2,8 @@ import { z } from 'zod'
 import { isToolId } from '~~/shared/agents'
 import { requireBrand } from '../../utils/scope'
 import { apiError, parseInput } from '../../utils/http'
-import { findSkill, updateSkill } from '../../utils/agents/records'
+import { createSkill, deleteSkill, findSkill, listSkills, updateSkill } from '../../utils/agents/records'
 import { readStandardSkill } from '../../utils/skills/catalog'
-import { createSkill } from '../../utils/agents/records'
 
 const schema = z.object({
   name: z.string().min(1).max(140).optional(),
@@ -20,14 +19,27 @@ export default defineEventHandler(async (event) => {
   if (input.standardSlug) {
     const standard = readStandardSkill(input.standardSlug)
     if (!standard) apiError(404, 'Skill niet gevonden')
+    const values = {
+      name: input.name || standard.name,
+      description: input.description || standard.description,
+      instructions: input.instructions || standard.body,
+      ...(input.toolIds ? { toolIds: input.toolIds.filter(isToolId) } : {}),
+    }
+    const matches = (await listSkills(user.id, brand.id)).filter(skill => skill.slug === standard.slug)
+    const [keep, ...rest] = matches
+    if (keep) {
+      await updateSkill(keep.id, values)
+      for (const extra of rest) await deleteSkill(extra.id)
+      return { id: keep.id }
+    }
     return createSkill({
       userId: user.id,
       brandId: brand.id,
       slug: standard.slug,
-      name: input.name || standard.name,
-      description: input.description || standard.description,
-      instructions: input.instructions || standard.body,
-      toolIds: (input.toolIds || []).filter(isToolId),
+      name: values.name,
+      description: values.description,
+      instructions: values.instructions,
+      toolIds: values.toolIds || [],
       source: 'override',
       origin: standard.slug,
     })

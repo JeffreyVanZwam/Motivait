@@ -1,4 +1,5 @@
 import type { BrandDossier } from '~~/shared/dossier'
+import type { BrandFont } from '~~/shared/fonts'
 import { createRecord, filterOf, firstRecord, listRecords, oneRecord, removeFiltered, removeRecord, updateRecord } from './pb'
 import {
   iso,
@@ -129,7 +130,7 @@ export async function saveBrandRecord(userId: string, existing: BrandRow | null,
   logoMediaId: string | null
   imageIds: string[]
   colors: string[]
-  fonts: string[]
+  fonts: BrandFont[]
   whoTheyAre: string | null
   whatTheyDo: string | null
   audience: string | null

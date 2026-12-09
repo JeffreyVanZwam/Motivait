@@ -201,6 +201,27 @@ const briefing = computed(() => {
   return extra.length ? `${head} ${extra.join(' ')}` : head
 })
 
+const nextSteps = computed(() => {
+  if (attention.value > 0) return []
+  const posts = data.value?.posts || []
+  const drafts = data.value?.drafts || []
+  const campaigns = data.value?.campaigns || []
+  const steps: Array<{ to: string, label: string }> = []
+  const social = crew.value.find(agent => agent.module === 'social')
+  const seo = crew.value.find(agent => agent.module === 'seo')
+  const mail = crew.value.find(agent => agent.module === 'outreach')
+  if (social && !posts.some(post => post.status === 'draft' || post.status === 'scheduled')) {
+    steps.push({ to: agentTalkPath(social.slug), label: t('home.nextSocial', { name: social.name }) })
+  }
+  if (seo && !drafts.length) steps.push({ to: agentTalkPath(seo.slug), label: t('home.nextSeo', { name: seo.name }) })
+  if (mail && !campaigns.some(campaign => campaign.status === 'draft')) {
+    steps.push({ to: agentTalkPath(mail.slug), label: t('home.nextMail', { name: mail.name }) })
+  }
+  if (lead.value && steps.length < 2) steps.push({ to: agentTalkPath(lead.value.slug), label: t('home.nextLead', { name: lead.value.name }) })
+  steps.push({ to: '/planner', label: t('home.nextPlan') })
+  return steps.slice(0, 3)
+})
+
 const featured = computed(() => approvals.value[0] || null)
 const moreApprovals = computed(() => approvals.value.slice(1, 4))
 
@@ -209,6 +230,7 @@ const areas = computed(() => [
   { to: '/social', label: t('nav.social'), module: 'social' },
   { to: '/seo', label: t('nav.seo'), module: 'seo' },
   { to: '/outreach', label: t('nav.outreach'), module: 'outreach' },
+  { to: '/code', label: t('nav.code'), module: 'code' },
 ])
 
 function submitAsk() {
@@ -272,12 +294,19 @@ async function approveBrain() {
           <p class="mt-4 max-w-2xl text-lg leading-7">
             {{ briefing }}
           </p>
+          <ul v-if="nextSteps.length" class="mt-3 max-w-2xl space-y-1.5">
+            <li v-for="step in nextSteps" :key="step.to">
+              <NuxtLink :to="localePath(step.to)" class="text-sm font-medium text-accent">
+                {{ step.label }}
+              </NuxtLink>
+            </li>
+          </ul>
           <div class="mt-4 flex flex-wrap gap-2">
             <NuxtLink :to="localePath(agentTalkPath(lead.slug))" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
               {{ t('home.start') }}
             </NuxtLink>
-            <NuxtLink :to="localePath('/social/calendar')" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
-              {{ t('social.calendar') }}
+            <NuxtLink :to="localePath('/planner')" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
+              {{ t('planner.title') }}
             </NuxtLink>
             <a href="#home-chats" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
               {{ t('home.chats') }}
