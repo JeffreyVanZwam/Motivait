@@ -5,7 +5,7 @@ import { brandInstructions, getBrand, saveBrand } from '../brand'
 import { createMessage } from '../store'
 import { createNote } from '../knowledge'
 import { readSkillReference, skillPrompt } from '../skills/catalog'
-import { findAgentBySlug, findSkill, listLinks } from '../agents/records'
+import { findAgentBySlug, findSkill, listLinks, listSkills } from '../agents/records'
 import type { AgentRecord } from '../agents/records'
 import { completeText } from '../complete'
 import { oneRecord, updateRecord } from '../pb'
@@ -15,13 +15,20 @@ export async function agentInstructions(agent: AgentRecord, limit = 12_000) {
   const links = await listLinks(agent.id)
   const standard = links.map(link => link.skillSlug).filter((slug): slug is string => Boolean(slug))
   const piece = limit >= 8000 ? 1400 : 700
+  const owned = await listSkills(agent.userId, agent.brandId)
+  const bySlug = new Map(owned.map(skill => [skill.slug, skill]))
+  const fileSlugs = standard.filter(slug => !bySlug.has(slug))
+  const replaced = standard.flatMap((slug) => {
+    const skill = bySlug.get(slug)
+    return skill ? [`## ${skill.name}\n${skill.instructions.slice(0, piece)}`] : []
+  })
   const custom: string[] = []
   for (const link of links) {
     if (!link.skillId) continue
     const skill = await findSkill(link.skillId, agent.userId, agent.brandId)
-    if (skill) custom.push(`## ${skill.name}\n${skill.instructions.slice(0, piece)}`)
+    if (skill && !standard.includes(skill.slug)) custom.push(`## ${skill.name}\n${skill.instructions.slice(0, piece)}`)
   }
-  return [agent.systemPrompt, skillPrompt(standard, limit >= 8000 ? 7000 : Math.floor(limit * 0.55)), custom.join('\n\n')].filter(Boolean).join('\n\n').slice(0, limit)
+  return [agent.systemPrompt, skillPrompt(fileSlugs, limit >= 8000 ? 7000 : Math.floor(limit * 0.55)), ...replaced, custom.join('\n\n')].filter(Boolean).join('\n\n').slice(0, limit)
 }
 
 export async function askAgent(input: {

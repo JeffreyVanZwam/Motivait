@@ -78,6 +78,17 @@ const tabs = computed(() => [
   { id: 'dossier', label: t('brain.dossier') },
 ])
 const swatches = computed(() => brand.colors.split(',').map(item => item.trim()).filter(Boolean))
+const fontNames = computed(() => brand.fonts.split(',').map(item => item.trim()).filter(Boolean))
+const fontStack = computed(() => {
+  if (!fontNames.value.length) return 'inherit'
+  return fontNames.value.map(name => `"${name.replace(/"/g, '')}"`).join(', ')
+})
+const fontHref = computed(() => {
+  const first = fontNames.value[0]
+  if (!first || first.length > 60 || !/^[\p{L}\p{N} .'-]+$/u.test(first)) return ''
+  return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(first).replace(/%20/g, '+')}:wght@400;600;700&display=swap`
+})
+useHead({ link: computed(() => fontHref.value ? [{ rel: 'stylesheet', href: fontHref.value }] : []) })
 
 type ExtractedBrand = {
   websiteUrl: string | null
@@ -220,6 +231,13 @@ async function save() {
         <UiField :label="t('brain.fonts')">
           <UiInput v-model="brand.fonts" />
         </UiField>
+        <div class="rounded-2xl border border-line bg-paper p-4 sm:col-span-2" :style="{ fontFamily: fontStack }">
+          <p class="text-xs uppercase tracking-[0.16em] text-muted">{{ t('brain.fontPreview') }}</p>
+          <p class="mt-3 text-4xl font-semibold tracking-tight">H1 {{ brand.companyName || t('brain.sampleH1') }}</p>
+          <p class="mt-3 text-2xl font-semibold">H2 {{ t('brain.sampleH2') }}</p>
+          <p class="mt-2 text-xl font-medium">H3 {{ t('brain.sampleH3') }}</p>
+          <p class="mt-3 text-base leading-7">P {{ t('brain.sampleP') }}</p>
+        </div>
       </UiCard>
     </div>
 

@@ -10,6 +10,7 @@ import { createConversation, createMessage, findConversation, listMessages, touc
 import { ensureWorkspace } from '../agents/seed'
 import { listAgents } from '../agents/records'
 import { describeAgent, toolsForAgent } from './agentTools'
+import { replyToSkillDraft } from '../skills/decision'
 
 const chatSchema = z.object({
   module: z.enum(chatModules),
@@ -57,6 +58,30 @@ export async function streamChat(userId: string, brandId: string, input: z.infer
   }
   await createMessage({ conversationId, role: 'user', content: input.content })
   await touchConversation(conversationId)
+  if (conversationId && input.module === 'team') {
+    const answer = await replyToSkillDraft({
+      userId,
+      brandId,
+      conversationId,
+      text: input.content,
+    })
+    if (answer) {
+      await createMessage({
+        conversationId,
+        role: 'assistant',
+        content: answer,
+        agentId: agent?.id,
+        speaker: agent?.name,
+      })
+      return new Response(answer, {
+        status: 200,
+        headers: {
+          'content-type': 'text/plain; charset=utf-8',
+          'x-conversation-id': conversationId,
+        },
+      })
+    }
+  }
   const history = await listMessages(conversationId)
   const latestUserText = () => [...history].reverse().find(message => message.role === 'user')?.content || input.content
   const brand = await getBrand(userId)

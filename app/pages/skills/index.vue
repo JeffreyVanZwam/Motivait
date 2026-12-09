@@ -1,24 +1,46 @@
 <script setup lang="ts">
-const { t } = useI18n()
+import { conversationPath } from '~~/shared/platforms'
+
+const { t, locale } = useI18n()
+const localePath = useLocalePath()
 const api = useRequestFetch()
+const { promote, touch } = useChatHistory()
 type Standard = { slug: string, name: string, description: string }
 type Custom = { id: string, slug: string, name: string, description: string, instructions: string }
 const data = ref(await api<{ standard: Standard[], custom: Custom[] }>('/api/skills'))
 const error = ref('')
 const busy = ref(false)
 const open = ref<Custom | null>(null)
+const query = ref('')
+
+const needle = computed(() => query.value.trim().toLowerCase())
+function matches(skill: { name: string, description: string, slug?: string }) {
+  if (!needle.value) return true
+  return [skill.name, skill.description, skill.slug || ''].join(' ').toLowerCase().includes(needle.value)
+}
+const customSkills = computed(() => data.value.custom.filter(matches))
+const standardSkills = computed(() => data.value.standard.filter(matches))
 
 async function upload(event: Event) {
-  const selected = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const selected = input.files?.[0]
+  input.value = ''
   if (!selected) return
   busy.value = true
   error.value = ''
   try {
     const body = new FormData()
     body.set('file', selected)
+    body.set('locale', locale.value === 'en' ? 'en' : 'nl')
     const response = await fetch('/api/skills/from-file', { method: 'POST', body })
     const payload = await response.json()
     if (!response.ok) throw new Error(payload.statusMessage || t('common.error'))
+    if (payload.conversationId) {
+      promote(payload.conversationId)
+      touch()
+      await navigateTo(localePath(conversationPath('team', payload.conversationId)))
+      return
+    }
     data.value = await api('/api/skills')
   }
   catch (cause) {
@@ -46,10 +68,14 @@ async function save() {
 <template>
   <div class="space-y-5">
     <AppPageHead :title="t('workspace.skillsTitle')" :lead="t('workspace.skillsLead')" />
-    <label class="inline-flex min-h-11 items-center rounded-full bg-soft px-4 text-sm">
-      {{ busy ? t('common.loading') : t('workspace.upload') }}
-      <input type="file" class="sr-only" accept=".md,.pdf,.doc,.docx" @change="upload">
-    </label>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <label class="inline-flex min-h-11 items-center rounded-full bg-soft px-4 text-sm" :class="busy && 'pointer-events-none opacity-60'">
+        {{ busy ? t('common.loading') : t('workspace.upload') }}
+        <input type="file" class="sr-only" accept=".md,.pdf,.doc,.docx" :disabled="busy" @change="upload">
+      </label>
+      <UiInput v-model="query" class="sm:max-w-xs" :placeholder="t('workspace.skillSearch')" />
+    </div>
+    <p v-if="busy" class="text-sm text-muted">{{ t('workspace.skillReading') }}</p>
     <UiAlert :message="error" />
     <div v-if="open" class="grid gap-3 rounded-[1.6rem] border border-line p-4">
       <UiInput v-model="open.name" />
@@ -60,13 +86,14 @@ async function save() {
     <section>
       <h2 class="font-display text-2xl font-semibold">{{ t('workspace.skillsTitle') }}</h2>
       <ul class="mt-3 grid gap-2">
-        <li v-for="skill in data.custom" :key="skill.id">
+        <li v-if="!customSkills.length && !standardSkills.length" class="text-sm text-muted">{{ t('workspace.skillEmpty') }}</li>
+        <li v-for="skill in customSkills" :key="skill.id">
           <button type="button" class="w-full rounded-2xl border border-line px-4 py-3 text-left" @click="open = skill">
             <span class="font-medium">{{ skill.name }}</span>
             <span class="mt-1 block text-sm text-muted">{{ skill.description }}</span>
           </button>
         </li>
-        <li v-for="skill in data.standard" :key="skill.slug">
+        <li v-for="skill in standardSkills" :key="skill.slug">
           <button type="button" class="w-full rounded-2xl bg-soft px-4 py-3 text-left" @click="edit(skill.slug)">
             <span class="font-medium">{{ skill.name }}</span>
             <span class="mt-1 block text-sm text-muted">{{ skill.description }}</span>

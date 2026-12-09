@@ -21,6 +21,8 @@ const busy = ref(false)
 const error = ref('')
 
 const file = ref<File | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const skillDraft = ref<{ similarName: string } | null>(null)
 const flows = ref<FlowCard[]>([])
 const pendingBrain = ref<{ question?: string, value?: string } | null>(null)
 
@@ -46,10 +48,12 @@ const listPath = computed(() => moduleHome(props.module))
 async function load() {
   if (!props.conversationId || props.conversationId === 'new') {
     history.value = []
+    skillDraft.value = null
     return
   }
-  const data = await api<{ messages: ChatMessage[] }>(`/api/conversations/${props.conversationId}`)
+  const data = await api<{ messages: ChatMessage[], skillDraft: { similarName: string } | null }>(`/api/conversations/${props.conversationId}`)
   history.value = data.messages
+  skillDraft.value = data.skillDraft
   flows.value = await api<FlowCard[]>(`/api/mautic/flows?conversation=${props.conversationId}`).catch(() => [])
   if (props.module === 'team') {
     const brain = await api<{ pending: { question?: string, value?: string } | null }>('/api/brain/pending').catch(() => ({ pending: null }))
@@ -166,16 +170,44 @@ const suggestions = computed(() => {
     : ['Zet een reeks van drie acquisitiemails op.', 'Schrijf een korte acquisitiemail over ons aanbod.']
 })
 
+function onFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  file.value = input.files?.[0] || null
+}
+
+function clearFile() {
+  file.value = null
+  if (fileInput.value) fileInput.value.value = ''
+}
+
+async function chooseSkill(choice: 'merge' | 'separate' | 'stop') {
+  if (!props.conversationId || props.conversationId === 'new' || busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await api('/api/skills/draft', {
+      method: 'POST',
+      body: { conversationId: props.conversationId, choice, locale: locale.value === 'en' ? 'en' : 'nl' },
+    })
+    await load()
+  }
+  catch (cause) {
+    error.value = errorText(cause) || t('common.error')
+  }
+  busy.value = false
+}
+
 async function uploadSkill() {
   if (!file.value) return
   const body = new FormData()
   body.set('file', file.value)
   body.set('note', draft.value)
+  body.set('locale', locale.value === 'en' ? 'en' : 'nl')
   if (props.conversationId && props.conversationId !== 'new') body.set('conversationId', props.conversationId)
   const response = await fetch('/api/skills/from-file', { method: 'POST', body })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.statusMessage || t('common.error'))
-  file.value = null
+  clearFile()
   if (data.conversationId && (!props.conversationId || props.conversationId === 'new')) {
     await navigateTo(localePath(conversationPath('team', data.conversationId)))
   }
@@ -239,7 +271,18 @@ async function createFlow(id: string) {
       </article>
     </div>
     <UiAlert class="mt-4" :message="error" />
-    <div class="mt-4 flex flex-wrap gap-2">
+    <div v-if="skillDraft" class="mt-4 flex flex-wrap gap-2">
+      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('separate')">
+        {{ t('workspace.skillSeparate') }}
+      </button>
+      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('merge')">
+        {{ t('workspace.skillMerge', { name: skillDraft.similarName }) }}
+      </button>
+      <button type="button" class="min-h-11 rounded-full bg-soft px-3 py-2 text-xs text-ink" :disabled="busy" @click="chooseSkill('stop')">
+        {{ t('workspace.skillStop') }}
+      </button>
+    </div>
+    <div v-else class="mt-4 flex flex-wrap gap-2">
       <button
         v-for="suggestion in suggestions"
         :key="suggestion"
@@ -263,14 +306,27 @@ async function createFlow(id: string) {
       <p class="mt-1 whitespace-pre-wrap">{{ pendingBrain.value }}</p>
       <UiButton class="mt-3" type="button" @click="confirmBrain">{{ t('workspace.confirmBrain') }}</UiButton>
     </div>
-    <form class="mt-4 flex flex-col gap-2 sm:flex-row" @submit.prevent="send">
-      <div class="flex flex-1 flex-col gap-2">
-        <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" />
-        <input v-if="module === 'team'" type="file" accept=".md,.pdf,.doc,.docx,text/markdown,application/pdf" class="text-xs" @change="file = ($event.target as HTMLInputElement).files?.[0] || null">
+    <form class="mt-4 flex flex-col gap-2" @submit.prevent="send">
+      <UiTextarea v-model="draft" :rows="3" :placeholder="t('chat.placeholder')" />
+      <div v-if="file" class="flex">
+        <span class="inline-flex max-w-full items-center gap-2 rounded-full bg-soft py-1 pr-1 pl-3 text-sm">
+          <span class="truncate">{{ file.name }}</span>
+          <button type="button" class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink" :aria-label="t('chat.removeFile')" @click="clearFile">
+            <Icon name="solar:close-circle-bold" class="size-4" />
+          </button>
+        </span>
       </div>
-      <UiButton type="submit" :disabled="busy || removing">
-        {{ busy ? t('common.loading') : t('chat.send') }}
-      </UiButton>
+      <div class="flex items-center justify-between gap-2">
+        <label v-if="module === 'team'" class="flex size-10 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-soft hover:text-ink">
+          <Icon name="solar:paperclip-bold" class="size-5" />
+          <span class="sr-only">{{ t('chat.attach') }}</span>
+          <input ref="fileInput" type="file" class="sr-only" accept=".md,.pdf,.doc,.docx,text/markdown,application/pdf" @change="onFile">
+        </label>
+        <span v-else />
+        <UiButton type="submit" class="h-10 shrink-0" :disabled="busy || removing">
+          {{ busy ? t('common.loading') : t('chat.send') }}
+        </UiButton>
+      </div>
     </form>
     <p class="sr-only">
       {{ route.path }}

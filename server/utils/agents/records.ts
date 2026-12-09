@@ -95,7 +95,18 @@ export async function listSkills(userId: string, brandId: string) {
     filter: await filterOf('user = {:user} && brand = {:brand}', { user: userId, brand: brandId }),
     sort: 'name',
   })
-  return rows.map(mapSkill)
+  return rows.map(mapSkill).filter(skill => skill.source !== 'draft')
+}
+
+export async function findConversationDraft(userId: string, brandId: string, conversationId: string) {
+  const rows = await listRecords('skills', {
+    filter: await filterOf('user = {:user} && brand = {:brand} && source = {:source}', { user: userId, brand: brandId, source: 'draft' }),
+  })
+  return rows.map(mapSkill).find(skill => skill.origin?.startsWith(`conv:${conversationId}|`)) || null
+}
+
+export async function deleteSkill(id: string) {
+  await removeRecord('skills', id)
 }
 
 export async function findSkill(id: string, userId: string, brandId: string) {
