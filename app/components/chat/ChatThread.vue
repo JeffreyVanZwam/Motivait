@@ -206,7 +206,7 @@ async function createFlow(id: string) {
         {{ t('strategy.empty') }}
       </p>
       <article v-for="message in history" :key="message.id" class="msg-in flex max-w-3xl gap-3">
-        <img v-if="message.role !== 'user' && avatarOf(message.agentId)" :src="`/api/media/${avatarOf(message.agentId)}`" alt="" class="mt-0.5 aspect-[3/4] w-12 shrink-0 rounded-xl object-cover">
+        <img v-if="message.role !== 'user' && avatarOf(message.agentId)" :src="`/api/media/${avatarOf(message.agentId)}`" alt="" class="mt-0.5 aspect-[3/4] h-16 w-12 shrink-0 self-start rounded-xl object-cover">
         <div class="min-w-0">
         <p class="text-xs uppercase tracking-wide text-muted">
           {{ message.role === 'user' ? t('chat.you') : (message.speaker || t('chat.assistant')) }}
