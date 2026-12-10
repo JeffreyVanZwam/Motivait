@@ -1,5 +1,6 @@
 import type { FlowEmail, MailBlock } from '~~/shared/flows'
 import { signValue } from '../crypto'
+import { getOwnedMedia } from '../media'
 
 export function renderMailHtml(input: {
   email: FlowEmail
@@ -25,6 +26,18 @@ export function plainFromEmail(email: FlowEmail) {
   return [email.subject, email.preheader, ...email.blocks.map(blockText)].filter(Boolean).join('\n\n')
 }
 
+export async function emailWithOwnedMedia(userId: string, brandId: string, email: FlowEmail) {
+  const blocks = []
+  for (const block of email.blocks) {
+    if (block.type === 'image' && block.mediaId) {
+      const media = await getOwnedMedia(userId, block.mediaId, brandId)
+      if (!media) continue
+    }
+    blocks.push(block)
+  }
+  return { ...email, blocks }
+}
+
 export function signedMediaUrl(appUrl: string, mediaId: string) {
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 180
   const sig = signValue(`${mediaId}.${exp}`)
@@ -34,7 +47,7 @@ export function signedMediaUrl(appUrl: string, mediaId: string) {
 function blockHtml(block: MailBlock, appUrl: string, color: string) {
   if (block.type === 'heading') return `<h1 style="margin:0 0 16px;font-size:32px;line-height:1.2">${escapeText(block.text)}</h1>`
   if (block.type === 'text') return `<p style="margin:0 0 16px;font-size:18px;line-height:1.5">${escapeText(block.text)}</p>`
-  if (block.type === 'button') return `<p style="margin:24px 0"><a href="${escapeAttr(block.url || '#')}" style="background:${color};color:#fff;text-decoration:none;padding:12px 18px;border-radius:999px;display:inline-block">${escapeText(block.label)}</a></p>`
+  if (block.type === 'button') return `<p style="margin:24px 0"><a href="${escapeAttr(httpUrl(block.url))}" style="background:${color};color:#fff;text-decoration:none;padding:12px 18px;border-radius:999px;display:inline-block">${escapeText(block.label)}</a></p>`
   if (block.type === 'image' && block.mediaId) return `<p style="margin:0 0 16px"><img src="${escapeAttr(signedMediaUrl(appUrl, block.mediaId))}" alt="" width="536" style="width:100%;border:0;border-radius:12px"></p>`
   return ''
 }
@@ -58,6 +71,17 @@ function sampleTokens(value: string) {
 
 function escapeText(value: string) {
   return value.replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char] || char)
+}
+
+function httpUrl(value: string | undefined) {
+  try {
+    const url = new URL(value || '')
+    if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) return '#'
+    return url.href
+  }
+  catch {
+    return '#'
+  }
 }
 
 function escapeAttr(value: string) {

@@ -62,7 +62,7 @@ export async function pushEmail(userId: string, brandId: string, flow: FlowRecor
   return remoteId
 }
 
-export async function materializeFlow(userId: string, brandId: string, flow: FlowRecord, htmlFor: (email: FlowEmail) => string) {
+export async function materializeFlow(userId: string, brandId: string, flow: FlowRecord, htmlFor: (email: FlowEmail) => string | Promise<string>) {
   const segmentId = await ensureSegment(userId, brandId, flow.spec)
   const emailIds: Record<string, number> = {}
   for (const email of flow.spec.emails) {
@@ -71,7 +71,7 @@ export async function materializeFlow(userId: string, brandId: string, flow: Flo
       body: JSON.stringify({
         name: email.subject.slice(0, 180),
         subject: email.subject,
-        customHtml: htmlFor(email),
+        customHtml: await htmlFor(email),
         plainText: plainFromEmail(email),
         emailType: 'template',
         isPublished: false,

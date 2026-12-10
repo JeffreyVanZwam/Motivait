@@ -3,8 +3,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 
-const version = '0.40.5'
 const root = resolve(import.meta.dirname, '..')
+const version = readFileSync(resolve(root, 'pocketbase/VERSION'), 'utf8').trim()
 const binDir = resolve(root, '.data/bin')
 const dataDir = resolve(root, '.data/pb')
 const migrationsDir = resolve(root, 'pocketbase/pb_migrations')

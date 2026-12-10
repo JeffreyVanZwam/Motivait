@@ -1,4 +1,5 @@
 import { decrypt, encrypt } from '../crypto'
+import { assertPublicHttpUrl, fetchPublic } from '../publicUrl'
 import { createRecord, filterOf, firstRecord, updateRecord } from '../pb'
 
 export type MauticConnection = {
@@ -39,6 +40,7 @@ export async function saveMautic(userId: string, brandId: string, input: {
   clientId?: string
   clientSecret?: string
 }) {
+  await assertPublicHttpUrl(input.baseUrl)
   const existing = await findMautic(userId, brandId)
   const data = {
     baseUrl: input.baseUrl.replace(/\/$/, ''),
@@ -71,8 +73,14 @@ export async function mauticFetch(userId: string, brandId: string, path: string,
   const token = await accessToken(connection)
   if (token) headers.set('authorization', `Bearer ${token}`)
   else if (connection.passwordEnc) headers.set('authorization', `Basic ${Buffer.from(`${connection.username}:${decrypt(connection.passwordEnc)}`).toString('base64')}`)
-  const response = await fetch(`${connection.baseUrl}/api/${path.replace(/^\//, '')}`, { ...init, headers, signal: AbortSignal.timeout(30_000) })
-  const text = await response.text()
+  const response = await fetchPublic(`${connection.baseUrl}/api/${path.replace(/^\//, '')}`, {
+    method: init.method,
+    headers,
+    body: typeof init.body === 'string' ? init.body : undefined,
+    timeoutMs: 30_000,
+    maxBytes: 2_000_000,
+  })
+  const text = response.text
   let data: Record<string, unknown> = {}
   try {
     data = text ? JSON.parse(text) as Record<string, unknown> : {}
@@ -98,13 +106,14 @@ async function accessToken(connection: MauticConnection) {
     username: connection.username,
     password: decrypt(connection.passwordEnc),
   })
-  const response = await fetch(`${connection.baseUrl}/oauth/v2/token`, {
+  const response = await fetchPublic(`${connection.baseUrl}/oauth/v2/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body,
-    signal: AbortSignal.timeout(20_000),
+    body: body.toString(),
+    timeoutMs: 20_000,
+    maxBytes: 200_000,
   })
-  const data = await response.json() as { access_token?: string, refresh_token?: string, expires_in?: number }
+  const data = JSON.parse(response.text || '{}') as { access_token?: string, refresh_token?: string, expires_in?: number }
   if (!response.ok || !data.access_token) throw createError({ statusCode: 502, statusMessage: 'Mautic-login mislukt' })
   await updateRecord('mautic_connections', connection.id, {
     accessEnc: encrypt(data.access_token),

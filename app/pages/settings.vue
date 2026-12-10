@@ -10,7 +10,7 @@ const tabs = computed(() => [
   { id: 'theme', label: t('settings.theme') },
   { id: 'planner', label: t('planner.settings') },
   { id: 'connections', label: t('shell.connections') },
-  { id: 'storage', label: t('settings.storage') },
+  ...(admin.value ? [{ id: 'storage', label: t('settings.storage') }] : []),
   { id: 'account', label: t('settings.profile') },
 ])
 const providers = await api<{

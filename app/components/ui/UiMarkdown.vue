@@ -7,6 +7,12 @@ marked.setOptions({
   breaks: true,
 })
 
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.tagName !== 'A' || !node.getAttribute('href')) return
+  node.setAttribute('target', '_blank')
+  node.setAttribute('rel', 'noopener noreferrer')
+})
+
 const props = defineProps<{
   source: string
 }>()

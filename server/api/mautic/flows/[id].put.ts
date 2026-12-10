@@ -3,6 +3,7 @@ import { requireBrand } from '../../../utils/scope'
 import { apiError, parseInput } from '../../../utils/http'
 import { findFlow, pushEmail, saveFlowSpec } from '../../../utils/mautic/flows'
 import { getBrand } from '../../../utils/brand'
+import { getOwnedMedia } from '../../../utils/media'
 import { renderMailHtml } from '../../../utils/mautic/html'
 
 const block = z.union([
@@ -26,6 +27,11 @@ export default defineEventHandler(async (event) => {
   const flow = await findFlow(id, user.id, brand.id)
   if (!flow) apiError(404, 'Flow niet gevonden')
   const input = parseInput(schema, await readBody(event))
+  for (const block of input.blocks) {
+    if (block.type === 'image' && block.mediaId && !await getOwnedMedia(user.id, block.mediaId, brand.id)) {
+      apiError(400, 'Bestand hoort niet bij dit merk')
+    }
+  }
   const emails = flow.spec.emails.map(email => email.key === input.key ? { ...email, ...input } : email)
   if (!emails.some(email => email.key === input.key)) apiError(404, 'Mail niet gevonden')
   const spec = { ...flow.spec, emails }

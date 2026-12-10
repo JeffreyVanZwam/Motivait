@@ -34,9 +34,10 @@ export async function saveMedia(options: {
   return record.id
 }
 
-export async function getOwnedMedia(userId: string, assetId: string) {
+export async function getOwnedMedia(userId: string, assetId: string, brandId?: string) {
   const asset = await findMedia(assetId)
   if (!asset || asset.userId !== userId) return null
+  if (brandId && asset.brandId !== brandId) return null
   return asset
 }
 

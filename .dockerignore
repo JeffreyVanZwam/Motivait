@@ -1,0 +1,14 @@
+node_modules
+.output
+.nuxt
+.nitro
+.cache
+.data
+.git
+.certs
+.env
+.env.*
+*.log
+.DS_Store
+dist
+agent-transcripts

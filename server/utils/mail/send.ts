@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer'
 import { decrypt, signValue } from '../crypto'
+import { assertPublicHost } from '../publicUrl'
 import { appBaseUrl } from '../http'
 import { findSmtp } from '../store'
 
@@ -9,6 +10,7 @@ export async function sendOutreachMail(userId: string, brandId: string, message:
   const html = `<div>${escapeHtml(message.body).replaceAll('\n', '<br>')}</div><p style="color:#57534e;font-size:12px">${escapeHtml(footer.text)} <a href="${footer.url}">${footer.url}</a></p>`
   const smtp = await findSmtp(userId, brandId)
   if (smtp) {
+    await assertPublicHost(smtp.host)
     const transporter = nodemailer.createTransport({
       host: smtp.host,
       port: smtp.port,
@@ -16,9 +18,9 @@ export async function sendOutreachMail(userId: string, brandId: string, message:
       auth: { user: smtp.username, pass: decrypt(smtp.passwordEnc) },
     })
     const sent = await transporter.sendMail({
-      from: smtp.fromName ? `"${smtp.fromName}" <${smtp.fromEmail}>` : smtp.fromEmail,
-      to: message.to,
-      subject: message.subject,
+      from: smtp.fromName ? `"${headerValue(smtp.fromName)}" <${headerValue(smtp.fromEmail)}>` : headerValue(smtp.fromEmail),
+      to: headerValue(message.to),
+      subject: headerValue(message.subject),
       text,
       html,
     })
@@ -36,8 +38,8 @@ export async function sendOutreachMail(userId: string, brandId: string, message:
     },
     body: JSON.stringify({
       from: 'marketing@localhost',
-      to: [message.to],
-      subject: message.subject,
+      to: [headerValue(message.to)],
+      subject: headerValue(message.subject),
       text,
       html,
     }),
@@ -54,6 +56,10 @@ function unsubscribeFooter(recipientId: string) {
     url,
     text: `Geen berichten meer ontvangen? Afmelden: ${url}`,
   }
+}
+
+function headerValue(value: string) {
+  return value.replace(/[\r\n\0"]/g, '').trim().slice(0, 300)
 }
 
 function escapeHtml(value: string) {

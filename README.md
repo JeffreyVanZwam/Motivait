@@ -32,7 +32,7 @@ In `.env`, change at least `ENCRYPTION_KEY` and `POCKETBASE_ADMIN_PASSWORD`. Cha
 - SEO/GEO: an articles URL and sitemap, then a chat that writes a structured draft.
 - Outreach: sample emails, SMTP or an HTTP mail API, approval, scheduling and a cron that sends only approved mail.
 
-The dev server must be running for the minute-by-minute publish and send task.
+The dev server must be running for the minute-by-minute publish and send task. On a server, the Docker stack keeps that process up. See [Deploy on Oracle Cloud](docs/deploy.md).
 
 ## Documentation
 
@@ -40,6 +40,7 @@ The dev server must be running for the minute-by-minute publish and send task.
 - [Modules](docs/modules.md)
 - [Database](docs/database.md)
 - [Environment variables](docs/environment.md)
+- [Deploy on Oracle Cloud](docs/deploy.md)
 - [Adding a social provider](docs/social-providers.md)
 - [Contributing](CONTRIBUTING.md)
 

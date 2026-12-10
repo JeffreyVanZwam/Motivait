@@ -42,6 +42,23 @@ function relationId(value: unknown) {
   return typeof value === 'string' && value ? value : ''
 }
 
+async function recordsByField(collection: string, field: string, ids: string[], extra?: string) {
+  const unique = [...new Set(ids.filter(id => typeof id === 'string' && id))]
+  const rows = []
+  for (let index = 0; index < unique.length; index += 40) {
+    const chunk = unique.slice(index, index + 40)
+    const params: Record<string, string> = {}
+    const clause = chunk.map((id, item) => {
+      params[`v${item}`] = id
+      return `${field} = {:v${item}}`
+    }).join(' || ')
+    rows.push(...await listRecords(collection, {
+      filter: await filterOf(extra ? `(${clause}) && (${extra})` : clause, params),
+    }))
+  }
+  return rows
+}
+
 async function byOwner(collection: string, userId: string, brandId: string, sort?: string) {
   return listRecords(collection, {
     filter: await filterOf('user = {:user} && brand = {:brand}', { user: userId, brand: brandId }),
@@ -369,14 +386,7 @@ export async function findMedia(id: string) {
 }
 
 export async function listMedia(ids: string[]) {
-  const unique = [...new Set(ids.filter(Boolean))]
-  const rows = []
-  for (let index = 0; index < unique.length; index += 40) {
-    const chunk = unique.slice(index, index + 40)
-    const filter = chunk.map(id => `id = "${id}"`).join(' || ')
-    rows.push(...await listRecords('library_files', { filter }))
-  }
-  return rows.map(mapMedia)
+  return (await recordsByField('library_files', 'id', ids)).map(mapMedia)
 }
 
 export async function listPosts(userId: string, brandId: string, limit = 500) {
@@ -463,9 +473,7 @@ export async function setOpenTargetsStatus(postId: string, status: 'scheduled' |
 }
 
 export async function listTargetsForPosts(postIds: string[]) {
-  if (!postIds.length) return []
-  const filter = postIds.map(id => `post = "${id}"`).join(' || ')
-  return (await listRecords('social_post_targets', { filter })).map(mapTarget)
+  return (await recordsByField('social_post_targets', 'post', postIds)).map(mapTarget)
 }
 
 export async function listTargetsForPost(postId: string) {
@@ -801,9 +809,7 @@ export async function listActionableOutreach() {
 }
 
 export async function listSentSince(campaignIds: string[], start: Date) {
-  if (!campaignIds.length) return []
-  const filter = `(${campaignIds.map(id => `campaign = "${id}"`).join(' || ')}) && status = "sent"`
-  const rows = await listRecords('outreach_messages', { filter })
+  const rows = await recordsByField('outreach_messages', 'campaign', campaignIds, 'status = "sent"')
   return rows.map(mapOutreachMessage).filter(message => message.sentAt && message.sentAt.getTime() >= start.getTime())
 }
 

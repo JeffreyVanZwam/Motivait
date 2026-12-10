@@ -1,0 +1,26 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	# Only the realtime socket is public. Collection reads and writes go through the app,
+	# and the PocketBase admin UI is not on the internet.
+	@pocketbase path /pb/api/realtime /pb/api/realtime/
+	handle @pocketbase {
+		uri strip_prefix /pb
+		reverse_proxy pocketbase:8090
+	}
+	@pocketbaseBlocked path /pb /pb/*
+	handle @pocketbaseBlocked {
+		respond "Niet beschikbaar" 404
+	}
+
+	reverse_proxy app:3000 {
+		flush_interval -1
+		transport {
+			response_header_timeout 10m
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+}

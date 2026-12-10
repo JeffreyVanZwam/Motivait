@@ -1,22 +1,23 @@
+import { fetchPublic } from '../publicUrl'
 import { replaceSiteArticles } from '../store'
 import { articlesFromListing, isListingArticleUrl, isSitemapIndex, isSitemapUrl, sitemapLocations, titleFromPath, type ListingArticle } from './listing'
 
 const MAX_ARTICLES = 80
 
 export async function refreshArticles(userId: string, brandId: string, articlesUrl: string) {
-  const root = new URL(articlesUrl)
-  const response = await fetch(root, {
-    signal: AbortSignal.timeout(12_000),
+  const result = await fetchPublic(articlesUrl, {
+    timeoutMs: 12_000,
+    maxBytes: 2_000_000,
     headers: {
       'user-agent': 'MarketingDashboardBot/1.0',
-      'accept': 'text/html',
+      accept: 'text/html',
     },
   })
-  if (!response.ok) {
+  if (!result.ok || !result.text) {
     throw createError({ statusCode: 502, statusMessage: 'De artikelenpagina kon niet worden gelezen' })
   }
-  const html = (await response.text()).slice(0, 2_000_000)
-  const page = new URL(response.url)
+  const html = result.text
+  const page = result.url
   const pages = articlesFromListing(html, page.href)
   if (pages.size === 0) await collectFromSitemap(page, pages)
 
@@ -40,9 +41,15 @@ async function collectFromSitemap(page: URL, pages: Map<string, ListingArticle>)
     seen.add(sitemapUrl)
     let xml = ''
     try {
-      const response = await fetch(sitemapUrl, { signal: AbortSignal.timeout(8_000) })
-      if (!response.ok) continue
-      xml = await response.text()
+      const target = new URL(sitemapUrl)
+      if (target.origin !== listing.origin) continue
+      const response = await fetchPublic(target.href, {
+        timeoutMs: 8_000,
+        maxBytes: 2_000_000,
+        headers: { 'user-agent': 'MarketingDashboardBot/1.0', accept: 'application/xml,text/xml' },
+      })
+      if (!response.ok || !response.text) continue
+      xml = response.text
     }
     catch {
       continue

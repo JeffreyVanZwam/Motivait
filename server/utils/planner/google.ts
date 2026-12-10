@@ -41,6 +41,7 @@ export function beginGoogleAuth(event: H3Event, userId: string) {
   setCookie(event, stateCookie, `${payload}.${signValue(payload)}`, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 600,
   })

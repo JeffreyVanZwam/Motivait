@@ -2,7 +2,7 @@ import { requireBrand } from '../../../utils/scope'
 import { apiError } from '../../../utils/http'
 import { findFlow } from '../../../utils/mautic/flows'
 import { getBrand } from '../../../utils/brand'
-import { renderMailHtml } from '../../../utils/mautic/html'
+import { emailWithOwnedMedia, renderMailHtml } from '../../../utils/mautic/html'
 
 export default defineEventHandler(async (event) => {
   const { user, brand } = await requireBrand(event)
@@ -13,15 +13,15 @@ export default defineEventHandler(async (event) => {
   const view = await getBrand(user.id)
   const appUrl = useRuntimeConfig().public.appUrl || 'http://localhost:3000'
   const sample = getQuery(event).sample === '1'
-  const emails = flow.spec.emails.map(email => ({
+  const emails = await Promise.all(flow.spec.emails.map(async email => ({
     ...email,
     html: renderMailHtml({
-      email,
+      email: await emailWithOwnedMedia(user.id, brand.id, email),
       color: view?.color || '#1F6B4A',
       logoUrl: null,
       appUrl,
       sample,
     }),
-  }))
+  })))
   return { ...flow, emails }
 })

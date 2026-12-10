@@ -25,7 +25,7 @@ Admins manage users under Settings: create an account, change its role, or delet
 
 ## Background tasks
 
-Nitro runs `social:publish` and `outreach:send` every minute. Those tasks only pick up posts with status `scheduled` and mail with status `approved` or `scheduled` whose time has passed. Locally that happens only while `pnpm dev` is running.
+Nitro runs `social:publish` and `outreach:send` every minute while the Nuxt process stays up. Those tasks only pick up posts with status `scheduled` and mail with status `approved` or `scheduled` whose time has passed. Locally that is `pnpm dev`. On the Oracle stack it is the `app` container. See [Deploy](deploy.md).
 
 ## Files
 

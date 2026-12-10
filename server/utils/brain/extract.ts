@@ -5,6 +5,7 @@ import { legacyFromDossier, type BrandDossier } from '~~/shared/dossier'
 import { collectBrandFonts, type BrandFont } from '~~/shared/fonts'
 import { aiConfig, getLanguageModel, hasLanguageModel } from '../ai'
 import { saveMedia } from '../media'
+import { fetchPublic } from '../publicUrl'
 import { generateDossier } from './dossier'
 
 const brandSchema = z.object({
@@ -128,24 +129,24 @@ async function readSite(rawUrl: string) {
 }
 
 async function readPage(rawUrl: string) {
-  const url = assertHttpUrl(rawUrl)
-  const response = await fetch(url, {
-    redirect: 'follow',
-    signal: AbortSignal.timeout(12_000),
+  const result = await fetchPublic(rawUrl, {
+    timeoutMs: 12_000,
+    maxBytes: 1_500_000,
     headers: { 'user-agent': 'MarketingDashboardBot/1.0', accept: 'text/html' },
   }).catch((error) => {
     throw createError({ statusCode: 400, statusMessage: error instanceof Error ? error.message : 'Website niet bereikbaar' })
   })
-  if (!response.ok) {
-    throw createError({ statusCode: 400, statusMessage: `Website gaf ${response.status} terug` })
+  if (!result.ok || !result.text) {
+    throw createError({ statusCode: 400, statusMessage: `Website gaf ${result.status || 'geen inhoud'} terug` })
   }
-  const html = (await response.text()).slice(0, 1_500_000)
+  const pageUrl = result.url.href
+  const html = result.text
   const $ = cheerio.load(html)
-  const copy = readCopy($, response.url)
+  const copy = readCopy($, pageUrl)
   const sheets: Array<{ css: string, base: string }> = []
   $('style').each((_, element) => {
     const css = $(element).text()
-    if (css.trim()) sheets.push({ css, base: response.url })
+    if (css.trim()) sheets.push({ css, base: pageUrl })
   })
   const stylesheetUrls = $('link[rel="stylesheet"]')
     .map((_, element) => $(element).attr('href') || '')
@@ -156,10 +157,14 @@ async function readPage(rawUrl: string) {
   const fontStylesheets: string[] = []
   for (const href of ordered) {
     try {
-      const cssUrl = new URL(href, response.url)
+      const cssUrl = new URL(href, pageUrl)
       if (isFontLink(cssUrl.href)) fontStylesheets.push(cssUrl.href)
-      const css = await fetch(cssUrl, { signal: AbortSignal.timeout(6_000) })
-      if (css.ok) sheets.push({ css: (await css.text()).slice(0, 200_000), base: cssUrl.href })
+      const css = await fetchPublic(cssUrl.href, {
+        timeoutMs: 6_000,
+        maxBytes: 200_000,
+        headers: { 'user-agent': 'MarketingDashboardBot/1.0', accept: 'text/css,*/*' },
+      })
+      if (css.ok && css.text) sheets.push({ css: css.text, base: css.url.href })
     }
     catch {
       continue
@@ -176,7 +181,7 @@ async function readPage(rawUrl: string) {
     || null
   return {
     ...copy,
-    links: rankLinks(collectAnchors($), response.url),
+    links: rankLinks(collectAnchors($), pageUrl),
     colors: topColors(css),
     fonts: collectBrandFonts(sheets, fontStylesheets),
     imageUrls,
@@ -197,18 +202,16 @@ async function readLinkedPages(links: string[]) {
 
 async function readContentPage(rawUrl: string): Promise<PageCopy | null> {
   try {
-    const url = assertHttpUrl(rawUrl)
-    const response = await fetch(url, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(8_000),
+    const result = await fetchPublic(rawUrl, {
+      timeoutMs: 8_000,
+      maxBytes: 800_000,
       headers: { 'user-agent': 'MarketingDashboardBot/1.0', accept: 'text/html' },
     })
-    if (!response.ok) return null
-    const type = response.headers.get('content-type') || ''
+    if (!result.ok || !result.text) return null
+    const type = result.contentType
     if (type && !type.includes('html') && !type.includes('xml')) return null
-    if (new URL(response.url).hostname !== url.hostname) return null
-    const html = (await response.text()).slice(0, 800_000)
-    return readCopy(cheerio.load(html), response.url)
+    if (result.url.hostname !== new URL(rawUrl).hostname) return null
+    return readCopy(cheerio.load(result.text), result.url.href)
   }
   catch {
     return null
@@ -317,35 +320,17 @@ async function downloadAsset(userId: string, brandId: string, assetUrl: string, 
   try {
     const url = new URL(assetUrl, baseUrl)
     if (!['http:', 'https:'].includes(url.protocol)) return null
-    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) })
-    if (!response.ok) return null
-    const mime = (response.headers.get('content-type') || 'application/octet-stream').split(';')[0] || 'application/octet-stream'
+    const result = await fetchPublic(url.href, { timeoutMs: 8_000, maxBytes: 2_000_000 })
+    if (!result.ok) return null
+    const mime = (result.contentType || 'application/octet-stream').split(';')[0] || 'application/octet-stream'
     if (!mime.startsWith('image/')) return null
-    const bytes = Buffer.from(await response.arrayBuffer())
+    const bytes = result.bytes
     if (!bytes.length || bytes.length > 2_000_000) return null
     return await saveMedia({ userId, brandId, bytes, mime, source })
   }
   catch {
     return null
   }
-}
-
-function assertHttpUrl(value: string) {
-  let url: URL
-  try {
-    url = new URL(value)
-  }
-  catch {
-    throw createError({ statusCode: 400, statusMessage: 'Voer een geldige http(s)-URL in' })
-  }
-  if (!['http:', 'https:'].includes(url.protocol)) {
-    throw createError({ statusCode: 400, statusMessage: 'Alleen http- en https-URL\'s zijn toegestaan' })
-  }
-  const host = url.hostname.toLowerCase()
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    throw createError({ statusCode: 400, statusMessage: 'Deze host is geblokkeerd' })
-  }
-  return url
 }
 
 function topColors(css: string) {

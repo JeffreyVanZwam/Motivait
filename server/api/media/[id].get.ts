@@ -24,7 +24,12 @@ export default defineEventHandler(async (event) => {
   const allowed = thumb === '200x200' || thumb === '800x0' ? thumb : undefined
   const opened = await fetchMedia(assetId, allowed)
   if (!opened) apiError(404, 'Media niet gevonden')
-  setHeader(event, 'content-type', opened.contentType)
+  const type = opened.contentType
+  const safe = type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')
+  setHeader(event, 'content-type', safe ? type : 'application/octet-stream')
+  setHeader(event, 'x-content-type-options', 'nosniff')
+  setHeader(event, 'content-security-policy', "default-src 'none'")
+  setHeader(event, 'content-disposition', safe ? 'inline' : 'attachment')
   setHeader(event, 'cache-control', 'private, max-age=3600')
   return Buffer.from(await new Response(opened.body).arrayBuffer())
 })

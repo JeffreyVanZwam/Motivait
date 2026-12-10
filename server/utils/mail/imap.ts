@@ -1,5 +1,6 @@
 import { ImapFlow } from 'imapflow'
 import { decrypt } from '../crypto'
+import { assertPublicHost } from '../publicUrl'
 import { findSmtp } from '../store'
 
 export type InboxItem = {
@@ -88,6 +89,7 @@ export async function readInboxMessage(userId: string, brandId: string, uid: num
 async function withInbox<T>(userId: string, brandId: string, run: (client: ImapFlow) => Promise<T>) {
   const smtp = await findSmtp(userId, brandId)
   if (!smtp?.imapHost || !smtp.imapPort) return null
+  await assertPublicHost(smtp.imapHost)
   const client = new ImapFlow({
     host: smtp.imapHost,
     port: smtp.imapPort,

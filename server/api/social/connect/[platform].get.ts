@@ -32,9 +32,10 @@ export default defineEventHandler(async (event) => {
   }
   const state = id()
   const verifier = xVerifier()
-  setCookie(event, 'oauth_state', state, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 600 })
-  setCookie(event, 'oauth_locale', locale, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 600 })
-  setCookie(event, 'oauth_verifier', verifier, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 600 })
+  const cookie = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 600 }
+  setCookie(event, 'oauth_state', state, cookie)
+  setCookie(event, 'oauth_locale', locale, cookie)
+  setCookie(event, 'oauth_verifier', verifier, cookie)
   const url = {
     linkedin: linkedinAuthUrl(state, app),
     facebook: facebookAuthUrl(state, app),

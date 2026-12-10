@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio'
+import { fetchPublic } from '../publicUrl'
 
 export async function searchPublic(query: string, siteUrl?: string | null) {
   const findings: Array<{ title: string, url: string, snippet: string }> = []
@@ -30,16 +31,17 @@ export async function searchPublic(query: string, siteUrl?: string | null) {
 
 async function readPage(url: string) {
   try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(12_000),
+    const result = await fetchPublic(url, {
+      timeoutMs: 12_000,
+      maxBytes: 400_000,
       headers: { 'user-agent': 'MarketingDashboardBot/1.0', accept: 'text/html' },
     })
-    if (!response.ok) return null
-    const $ = cheerio.load((await response.text()).slice(0, 400_000))
+    if (!result.ok || !result.text) return null
+    const $ = cheerio.load(result.text)
     $('script, style, noscript').remove()
     const text = $('body').text().replace(/\s+/g, ' ').trim().slice(0, 1200)
     if (!text) return null
-    return { title: $('title').text().trim() || url, url: response.url, snippet: text }
+    return { title: $('title').text().trim() || url, url: result.url.href, snippet: text }
   }
   catch {
     return null

@@ -4,12 +4,12 @@ import { isToolId, slugify } from '~~/shared/agents'
 import { studioTemplates } from '~~/shared/flows'
 import type { FlowEmail, FlowSpec } from '~~/shared/flows'
 import { getBrand } from '../brand'
-import { readMediaBytes, saveMedia } from '../media'
+import { getOwnedMedia, readMediaBytes, saveMedia } from '../media'
 import { renderStudioCard } from '../studio/render'
 import { listInbox, readInboxMessage } from '../mail/imap'
 import { searchPublic } from '../search/web'
 import { createFlow, findFlow, materializeFlow, publishFlow } from '../mautic/flows'
-import { renderMailHtml, signedMediaUrl } from '../mautic/html'
+import { emailWithOwnedMedia, renderMailHtml, signedMediaUrl } from '../mautic/html'
 import { mauticFetch } from '../mautic/client'
 import { listStandardSkills } from '../skills/catalog'
 import { createAgent, createSkill, findAgentBySlug, linkSkill, listAgents, listSkills, updateAgent } from '../agents/records'
@@ -319,10 +319,11 @@ export async function pushFlow(userId: string, brandId: string, flowId: string) 
   if (flow.status !== 'draft') return { error: 'Deze flow is al aangemaakt', campaignId: flow.remote.campaignId }
   const brand = await getBrand(userId)
   const appUrl = useRuntimeConfig().public.appUrl || 'http://localhost:3000'
-  const remote = await materializeFlow(userId, brandId, flow, (email: FlowEmail) => renderMailHtml({
-    email,
+  const logo = brand?.logoMediaId ? await getOwnedMedia(userId, brand.logoMediaId, brandId) : null
+  const remote = await materializeFlow(userId, brandId, flow, async (email: FlowEmail) => renderMailHtml({
+    email: await emailWithOwnedMedia(userId, brandId, email),
     color: brand?.color || '#1F6B4A',
-    logoUrl: brand?.logoMediaId ? signedMediaUrl(appUrl, brand.logoMediaId) : null,
+    logoUrl: logo ? signedMediaUrl(appUrl, logo.id) : null,
     appUrl,
     sample: false,
   }))
@@ -331,6 +332,9 @@ export async function pushFlow(userId: string, brandId: string, flowId: string) 
 
 export async function renderVisual(userId: string, brandId: string, input: { template: typeof studioTemplates[number], headline: string, body: string, mediaId?: string }) {
   const brand = await getBrand(userId)
+  if (input.mediaId && !await getOwnedMedia(userId, input.mediaId, brandId)) {
+    throw createError({ statusCode: 404, statusMessage: 'Bestand niet gevonden' })
+  }
   const photo = input.mediaId ? await readMediaBytes(input.mediaId) : null
   const bytes = await renderStudioCard({
     template: input.template,

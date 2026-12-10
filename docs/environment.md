@@ -23,4 +23,6 @@ Social apps are not environment variables. On Social → Accounts each user save
 
 If `LINKEDIN_*`, `META_APP_*`, `INSTAGRAM_APP_*`, `GOOGLE_CLIENT_*`, `TIKTOK_CLIENT_*` or `TIKTOK_PRIVACY` are already set, they are used until that user saves credentials in the app. New setups do not need them.
 
+Production uses the same names. Copy `deploy/env.example` to `.env` on the server and set `APP_URL` to the public `https://` origin. Compose forces `POCKETBASE_URL` to `http://pocketbase:8090` inside the Docker network. See [Deploy](deploy.md).
+
 Instagram cannot fetch a local image. Set `APP_URL` to a public address (for example a tunnel) when you want to publish to Instagram. File storage is not an environment variable: an admin chooses local disk or S3 under Settings. S3 needs a bucket, region, endpoint, access key and secret. See [Database](database.md).

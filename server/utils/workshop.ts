@@ -6,6 +6,7 @@ import { textFromBytes } from './files/text'
 import { listNotes } from './knowledge'
 import { readMediaBytes, saveMedia } from './media'
 import { createRecord, filterOf, listRecords, oneRecord, updateRecord } from './pb'
+import { fetchPublic } from './publicUrl'
 import {
   createPost,
   createTarget,
@@ -321,9 +322,9 @@ export async function listLeadMagnets(userId: string, brandId: string) {
 }
 
 async function pageText(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(12_000) })
-  if (!response.ok) return ''
-  const html = await response.text()
+  const response = await fetchPublic(url, { timeoutMs: 12_000, maxBytes: 500_000 })
+  if (!response.ok || !response.text) return ''
+  const html = response.text
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
