@@ -254,7 +254,7 @@ onBeforeUnmount(() => window.clearInterval(timer))
         :key="item.id"
         type="button"
         class="absolute z-10 flex max-w-40 flex-col rounded-2xl px-2.5 py-1 text-left transition-[left] duration-700 ease-linear"
-        :style="{ left: `${item.left}%`, top: `${4 + item.lane * 34}px`, background: tone(item).bg, color: tone(item).fg }"
+        :style="{ left: `${item.left}%`, top: `${32 + item.lane * 34}px`, background: tone(item).bg, color: tone(item).fg }"
         :aria-label="`${item.title}, ${item.time}`"
         @click="openBlock(item)"
       >
@@ -269,10 +269,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
       >
         {{ tick.label }}
       </span>
-      <div class="pointer-events-none absolute inset-y-0 z-20" style="left: 20%">
-        <span class="absolute inset-y-3 left-0 w-px bg-accent" />
-        <span class="absolute bottom-[1.15rem] left-0 size-2 -translate-x-1/2 rounded-full bg-accent" />
-        <span class="absolute bottom-0 left-2 text-[10px] font-semibold tabular-nums text-accent">{{ nowLabel }}</span>
+      <div class="pointer-events-none absolute top-0 bottom-5 z-20 flex w-max -translate-x-1/2 flex-col items-center" style="left: 20%">
+        <span class="whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold leading-4 tabular-nums">{{ t('planner.now') }} {{ nowLabel }}</span>
+        <span class="w-px flex-1 bg-accent" />
+        <span class="absolute bottom-0 left-1/2 size-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-accent" />
       </div>
       <p v-if="!placed.length && !planning" class="pointer-events-none absolute inset-x-10 top-10 text-center text-xs text-muted">
         {{ t('planner.windowEmpty') }}

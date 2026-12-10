@@ -23,6 +23,7 @@ import {
   userActivated,
   userApproved,
 } from './crew'
+import { kanbanTools } from '../kanban/tools'
 import { codeTools } from './codeTools'
 import { outreachTools, seoTools, socialTools } from './moduleTools'
 import type { AgentRecord } from '../agents/records'
@@ -55,11 +56,11 @@ const flowInput = z.object({
 
 export function toolsForAgent(agent: AgentRecord, conversationId: string, locale: 'nl' | 'en', latestUserText: () => string) {
   if (agent.kind === 'orchestrator') return orchestratorTools(agent, conversationId, locale, latestUserText)
-  return specialistTools(agent, conversationId, latestUserText)
+  return specialistTools(agent, conversationId, latestUserText, locale)
 }
 
-export function proposalTools(agent: AgentRecord, conversationId: string) {
-  const tools: Record<string, unknown> = { ...specialistTools(agent, conversationId, () => '') }
+export function proposalTools(agent: AgentRecord, conversationId: string, locale: 'nl' | 'en' = 'nl') {
+  const tools: Record<string, unknown> = { ...specialistTools(agent, conversationId, () => '', locale) }
   delete tools.createMauticFlow
   delete tools.activateMauticFlow
   delete tools.commitRepoFiles
@@ -72,6 +73,7 @@ function orchestratorTools(agent: AgentRecord, conversationId: string, locale: '
   return {
     ...referenceTool(),
     ...composeTool(userId, brandId),
+    ...kanbanTools(userId, brandId, locale),
     ...managerTools(userId, brandId),
     ...inboxTools(userId, brandId),
     ...mauticTools(userId, brandId, conversationId, latestUserText),
@@ -109,9 +111,10 @@ function orchestratorTools(agent: AgentRecord, conversationId: string, locale: '
   }
 }
 
-function specialistTools(agent: AgentRecord, conversationId: string, latestUserText: () => string) {
+function specialistTools(agent: AgentRecord, conversationId: string, latestUserText: () => string, locale: 'nl' | 'en') {
   const { userId, brandId } = agent
-  const common = { ...referenceTool(), ...composeTool(userId, brandId) }
+  const kanban = kanbanTools(userId, brandId, locale)
+  const common = { ...referenceTool(), ...composeTool(userId, brandId), ...kanban }
   if (agent.module === 'social') return { ...common, ...socialTools(userId, brandId, conversationId) }
   if (agent.module === 'seo') return { ...common, ...seoTools(userId, brandId, conversationId) }
   if (agent.module === 'outreach') {
@@ -122,7 +125,7 @@ function specialistTools(agent: AgentRecord, conversationId: string, latestUserT
       ...mauticTools(userId, brandId, conversationId, latestUserText),
     }
   }
-  if (agent.module === 'code') return { ...referenceTool(), ...codeTools(userId, brandId) }
+  if (agent.module === 'code') return { ...referenceTool(), ...kanban, ...codeTools(userId, brandId) }
   return {
     ...referenceTool(),
     searchWeb: tool({

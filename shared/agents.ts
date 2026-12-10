@@ -28,6 +28,10 @@ export const toolIds = [
   'readRepoFile',
   'searchRepo',
   'commitRepoFiles',
+  'listKanban',
+  'moveKanbanCard',
+  'createKanbanCard',
+  'updateKanbanCard',
 ] as const
 
 export type ToolId = (typeof toolIds)[number]

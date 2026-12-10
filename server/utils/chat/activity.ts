@@ -123,6 +123,16 @@ export function activityText(locale: Locale, toolName: string, input: unknown) {
       return text('title')
         ? (nl ? `Een artikelconcept aan het opslaan: ${quoted(text('title'))}` : `Saving an article draft: ${quoted(text('title'))}`)
         : (nl ? 'Een artikelconcept aan het opslaan' : 'Saving an article draft')
+    case 'listKanban':
+      return nl ? 'Het Kanban-bord aan het lezen' : 'Reading the Kanban board'
+    case 'moveKanbanCard':
+      return nl ? 'Een Kanban-kaart aan het verplaatsen' : 'Moving a Kanban card'
+    case 'createKanbanCard':
+      return text('title')
+        ? (nl ? `Een Kanban-kaart aan het maken: ${quoted(text('title'))}` : `Adding a Kanban card: ${quoted(text('title'))}`)
+        : (nl ? 'Een Kanban-kaart aan het maken' : 'Adding a Kanban card')
+    case 'updateKanbanCard':
+      return nl ? 'Een Kanban-kaart aan het bijwerken' : 'Updating a Kanban card'
     case 'saveOutreachPlan':
       return text('name')
         ? (nl ? `Een mailreeks aan het opslaan: ${quoted(text('name'))}` : `Saving an email sequence: ${quoted(text('name'))}`)

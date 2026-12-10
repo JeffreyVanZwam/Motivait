@@ -50,4 +50,4 @@ async function register(event: H3Event) {
   const auth = await pb.collection('users').authWithPassword(input.email, input.password)
   setAuthCookie(event, auth.token)
   return { token: auth.token, user: toAuthUser(auth.record) }
-})
+}

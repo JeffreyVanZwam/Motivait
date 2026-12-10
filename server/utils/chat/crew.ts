@@ -29,7 +29,9 @@ export async function agentInstructions(agent: AgentRecord, limit = 12_000) {
     const skill = await findSkill(link.skillId, agent.userId, agent.brandId)
     if (skill && !standard.includes(skill.slug)) custom.push(`## ${skill.name}\n${skill.instructions.slice(0, piece)}`)
   }
-  return [agent.systemPrompt, skillPrompt(fileSlugs, limit >= 8000 ? 7000 : Math.floor(limit * 0.55)), ...replaced, custom.join('\n\n')].filter(Boolean).join('\n\n').slice(0, limit)
+  const note = 'Kanban: listKanban leest het bord. moveKanbanCard verplaatst een kaart. createKanbanCard maakt een kaart als de gebruiker dat vraagt. updateKanbanCard past titel of toelichting aan.'
+  const body = [agent.systemPrompt, skillPrompt(fileSlugs, limit >= 8000 ? 7000 : Math.floor(limit * 0.55)), ...replaced, custom.join('\n\n')].filter(Boolean).join('\n\n')
+  return `${body.slice(0, Math.max(0, limit - note.length - 2))}\n\n${note}`
 }
 
 export async function askAgent(input: {
@@ -56,6 +58,7 @@ export async function askAgent(input: {
     `${language}\n\n${instructions}\n\nMerkprofiel:\n${brandInstructions(brand, [], limits?.brand)}\n\n${guard}`,
     input.task.slice(0, limits ? 2000 : 4000),
     writing,
+    input.locale,
   )
   await createMessage({ conversationId: input.conversationId, role: 'assistant', content: text, agentId: agent.id, speaker: agent.name })
   return { agent: agent.name, text }
@@ -126,12 +129,12 @@ export async function applyBrainPending(userId: string, brandId: string) {
   return { saved: field }
 }
 
-async function replyAs(agent: AgentRecord, conversationId: string, instructions: string, prompt: string, write = false) {
+async function replyAs(agent: AgentRecord, conversationId: string, instructions: string, prompt: string, write = false, locale: 'nl' | 'en' = 'nl') {
   const { text } = await generateText({
     model: getLanguageModel(),
     instructions,
     prompt,
-    tools: write ? toolsForAgent(agent, conversationId, 'nl', () => prompt) : proposalTools(agent, conversationId),
+    tools: write ? toolsForAgent(agent, conversationId, locale, () => prompt) : proposalTools(agent, conversationId, locale),
     stopWhen: stepCountIs(write ? 10 : 3),
     maxRetries: aiConfig().tier === 'free' ? 0 : 1,
     abortSignal: AbortSignal.timeout(120_000),

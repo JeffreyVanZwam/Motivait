@@ -308,6 +308,9 @@ async function approveBrain() {
             <NuxtLink :to="localePath('/planner')" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
               {{ t('planner.title') }}
             </NuxtLink>
+            <NuxtLink :to="localePath('/kanban')" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
+              {{ t('kanban.title') }}
+            </NuxtLink>
             <a href="#home-chats" class="rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium transition hover:bg-soft">
               {{ t('home.chats') }}
             </a>
